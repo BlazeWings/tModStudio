@@ -104,6 +104,11 @@ body {
 .btn-export {
   width: 100%; padding: 10px; font-size: 15px; font-weight: bold;
 }
+.btn-tmod { background: linear-gradient(180deg, #2f7d46, #245c36); border-color: #3f9e58; }
+.btn-tmod:hover { background: linear-gradient(180deg, #37924f, #2b6b3f); border-color: #52b96c; }
+.btn-export + .btn-export { margin-top: 8px; }
+.modsources-status { cursor: pointer; user-select: none; }
+.modsources-status:hover { color: var(--text); }
 .project-menu { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
 .save-status { margin-top: 8px; text-align: center; font-size: 11px; color: var(--text-dim); }
 .save-status.dirty::before { content: "●"; color: var(--accent-2); margin-right: 4px; }

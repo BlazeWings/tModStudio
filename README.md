@@ -7,16 +7,15 @@
 
 ## 🚀 快速开始
 
-1. **双击 `index.html`** 在浏览器打开（纯离线应用，无需安装任何环境）。
+1. **双击 `index.html`** 在浏览器打开（纯离线应用，无需安装任何环境；推荐 Chrome / Edge）。
 2. 左侧「模组设置」填写内部名（英文字母开头）与显示名。
 3. 添加内容：武器 / Boss / 敌怪 / 物品 / 饰品。
-4. 点左下角 **「📦 导出模组 (ZIP)」**。
-5. 把 ZIP 里的 `你的模组名` 文件夹解压到：
-   ```
-   文档\My Games\Terraria\tModLoader\ModSources\
-   ```
-6. 启动 tModLoader → 创意工坊 → **开发模组 → 构建+重载**，完成！
+4. 点左下角 **「🚀 一键导入 tModLoader」**：
+   - 首次使用会弹出文件夹选择框，选择 `文档\My Games\Terraria\tModLoader\ModSources` 并允许写入（只选这一次）；
+   - 之后每次点击都会直接把模组源码写入该文件夹，零手动解压。
+5. 启动 tModLoader → 创意工坊 → **开发模组 → 构建+重载**，完成！
 
+> 旧版浏览器（Firefox/Safari）没有一键导入，可点「📦 导出模组 (ZIP)」，把 ZIP 里的 `你的模组名` 文件夹手动解压到上面的 ModSources 目录，效果相同。
 > 编译前置：电脑需安装 [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)。
 
 ## ✨ 功能总览
@@ -56,6 +55,7 @@
 - 未上传图片导出时自动生成占位图并附清单提示
 
 ### 💾 其他
+- **🚀 一键导入 tModLoader**：Chrome/Edge 下把生成的模组源码直接写入 ModSources 文件夹（首次选择一次，之后零对话框；Firefox/Safari 自动回退为 ZIP 下载）
 - IndexedDB 自动保存（刷新不丢）；项目可导出/导入 `.json`（含图片音频）
 - 导出 ZIP 同时生成中文《安装说明.txt》
 
@@ -68,7 +68,7 @@ js/
   vendor/jszip.min.js   内置离线打包库
   core/                 状态管理(IDB) / UI组件 / 资源管线
   editors/              模组/武器/Boss/敌怪/物品/配方编辑器 + 路径画布
-  codegen/              1.4.4 代码生成引擎 + ZIP 导出
+  codegen/              1.4.4 代码生成引擎 + ZIP 导出 + 一键导入 tModLoader
   data/vanilla.js       原版 ID 数据集（自动生成，勿手改）
 .datagen/               数据管线（抓取/解析/测试脚本，可整目录删除，不影响使用）
 ```

@@ -17,6 +17,9 @@
 
     wireMenus() {
       document.getElementById('btn-export').addEventListener('click', () => TW_EXPORT.exportModZip());
+      document.getElementById('btn-export-tmod').addEventListener('click', () => TW_INSTALL.exportToTmod());
+      document.getElementById('modsources-status').addEventListener('click', () => TW_INSTALL.chooseTarget());
+      TW_INSTALL.refreshStatus();
       document.getElementById('btn-save-json').addEventListener('click', () => TW_EXPORT.exportProjectJson());
       document.getElementById('btn-new').addEventListener('click', () => {
         UI.confirmModal('新建项目将清空当前全部内容（建议先「保存 JSON」备份），确定？', () => {
@@ -168,9 +171,10 @@
           card('💍', '制作饰品', '装备到饰品栏的属性加成：防御/生命/职业伤害/移速/异常免疫等 16 类。', create('accessories'))
         ),
         el('div', { class: 'flow-note' },
-          el('b', {}, '四步上手：'), '① 左侧「模组设置」起名 → ② 添加内容（武器/Boss/敌怪/物品）→ ③ 点左下角「导出模组 ZIP」→ ④ 解压到 ',
-          el('code', { class: 'kbd' }, '文档\\My Games\\Terraria\\tModLoader\\ModSources'),
-          ' 并在游戏中「开发模组 → 构建+重载」。', el('br'),
+          el('b', {}, '四步上手：'), '① 左侧「模组设置」起名 → ② 添加内容（武器/Boss/敌怪/物品）→ ③ 点左下角',
+          el('b', { style: 'color:var(--green)' }, '「🚀 一键导入 tModLoader」'),
+          '（首次选择一次 ModSources 文件夹，之后直接写入；旧版浏览器用「导出 ZIP」）→ ④ 游戏内 ',
+          el('code', { class: 'kbd' }, '创意工坊 → 开发模组 → 构建+重载'), '。', el('br'),
           el('b', {}, '生成的模组基于：'), 'tModLoader 1.4.4 稳定版（v2026.06+，对应泰拉瑞亚 1.4.4.9）。', el('br'),
           el('b', {}, '当前项目：'),
           ` ${p.weapons.length} 武器 · ${p.items.length} 物品 · ${p.accessories.length} 饰品 · ${p.npcs.length} 敌怪 · ${p.bosses.length} Boss`))

@@ -1,19 +1,18 @@
 // export.js — 组装完整模组工程并打包 ZIP
 (function () {
-  const R = () => TW_STATE.markDirty();
-
-  async function exportModZip() {
+  // 校验 + 代码生成 + 占位图补全，ZIP 导出与一键导入共用的前置流程
+  async function buildProject() {
     const p = TW_STATE.project;
     const m = p.mod;
     if (!TW_STATE.validation.modName(m.internalName || '')) {
       UI.toast('请先在「模组设置」中填写合法的内部名（字母开头，仅字母数字）', 'err');
       TW_STATE.selection = { kind: null, id: null };
       App.openEditor('mod');
-      return;
+      return null;
     }
 
     const built = TW_MODGEN.buildAll();
-    if (built.error) { UI.toast(built.error, 'err'); return; }
+    if (built.error) { UI.toast(built.error, 'err'); return null; }
     const { files, bins, warnings } = built;
 
     // 未上传图片的条目生成占位图
@@ -27,6 +26,21 @@
         } catch (e) { console.error('占位图生成失败', e); }
       }
     }
+    return { m, files, bins, usedPlaceholders, warnings };
+  }
+
+  function showWarnings(warnings) {
+    if (!warnings.length) return;
+    UI.modal('导出完成，但有提示', el('div', {},
+      el('p', { style: 'margin-bottom:10px' }, '导出已完成。以下内容被跳过或自动处理：'),
+      el('ul', { style: 'padding-left:20px;line-height:1.9;font-size:13px' },
+        warnings.map(w => el('li', {}, w)))));
+  }
+
+  async function exportModZip() {
+    const built = await buildProject();
+    if (!built) return;
+    const { m, files, bins, usedPlaceholders, warnings } = built;
 
     const btn = document.getElementById('btn-export');
     btn.disabled = true;
@@ -53,12 +67,7 @@
       const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
       downloadBlob(blob, `${m.internalName}.zip`);
       UI.toast(`已导出 ${m.internalName}.zip（解压到 ModSources 后游戏内编译）`, 'ok');
-      if (warnings.length) {
-        UI.modal('导出完成，但有提示', el('div', {},
-          el('p', { style: 'margin-bottom:10px' }, 'ZIP 已下载。以下内容被跳过或自动处理：'),
-          el('ul', { style: 'padding-left:20px;line-height:1.9;font-size:13px' },
-            warnings.map(w => el('li', {}, w)))));
-      }
+      showWarnings(warnings);
     } catch (e) {
       console.error(e);
       UI.toast('打包失败：' + e.message, 'err');
@@ -107,5 +116,5 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
 
-  window.TW_EXPORT = { exportModZip, exportProjectJson, importProjectJson };
+  window.TW_EXPORT = { buildProject, showWarnings, exportModZip, exportProjectJson, importProjectJson };
 })();
