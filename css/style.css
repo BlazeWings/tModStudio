@@ -358,3 +358,42 @@ select option { background: var(--bg-3); }
 @media (max-width: 900px) { .mini-cols { grid-template-columns: 1fr; } .path-layout { grid-template-columns: 1fr; } }
 .section-desc { font-size: 12.5px; color: var(--text-dim); margin-bottom: 14px; line-height: 1.7; }
 .value-quartet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+/* ============ 素材库 ============ */
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.lib-card {
+  background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 8px; transition: transform .1s, border-color .1s;
+}
+.lib-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+.lib-thumb {
+  background:
+    repeating-conic-gradient(#26263e 0% 25%, #1e1e32 0% 50%) 0 0/12px 12px,
+    var(--bg-1);
+  border-radius: 6px; height: 110px;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.lib-thumb img { max-width: 90%; max-height: 90%; image-rendering: pixelated; }
+.lib-meta { padding: 6px 2px 2px; }
+.lib-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-actions { display: flex; gap: 2px; justify-content: flex-end; }
+
+/* ============ 导入工作台 ============ */
+.importer-layout { display: grid; grid-template-columns: minmax(380px, 520px) minmax(280px, 1fr); gap: 18px; align-items: start; }
+.imp-canvas-wrap {
+  background:
+    repeating-conic-gradient(#26263e 0% 25%, #1e1e32 0% 50%) 0 0/16px 16px,
+    #10101a;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  min-height: 320px; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; touch-action: none;
+}
+.imp-canvas { image-rendering: pixelated; cursor: crosshair; max-width: 100%; }
+.imp-panel { max-height: 480px; overflow-y: auto; padding-right: 4px; }
+.imp-panel input[type=range] { accent-color: var(--accent); height: 22px; }
+.imp-preview { display: flex; gap: 12px; align-items: center; }
+@media (max-width: 900px) { .importer-layout { grid-template-columns: 1fr; } }

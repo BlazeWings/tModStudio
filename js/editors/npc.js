@@ -192,7 +192,7 @@
       el('div', { class: 'form-grid', style: 'margin-bottom:12px' },
         field('动画帧数（修改后重进此页刷新预览）', numberInput(n, 'frames', { min: 1, max: 60, step: 1 }))
       ),
-      Assets.imageUpload(n, 'sprite', { framesObj: n, framesKey: 'frames' }),
+      Assets.imageUpload(n, 'sprite', { framesObj: n, framesKey: 'frames', libCategory: 'npc' }),
       el('div', { class: 'form-grid', style: 'margin-top:12px' },
         field('命中箱宽（=单帧宽）', numberInput(n, 'width', { min: 4, max: 256 })),
         field('命中箱高（=单帧高）', numberInput(n, 'height', { min: 4, max: 256 }))
@@ -211,7 +211,7 @@
       bannerWrap.innerHTML = '';
       if (!n.banner) return;
       bannerWrap.appendChild(field('旗帜图片（16×48 或其倍数的竖图，可选；未传则复用主精灵首帧）',
-        Assets.imageUpload(n, 'bannerSprite', { recommended: [32, 96], showInGame: false })));
+        Assets.imageUpload(n, 'bannerSprite', { recommended: [32, 96], libCategory: 'banner', showInGame: false })));
     }
     return p;
   }

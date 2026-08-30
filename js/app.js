@@ -48,11 +48,15 @@
       nav.innerHTML = '';
       const sel = TW_STATE.selection;
 
-      // —— 模组设置（单页）——
+      // —— 模组设置 / 素材库（单页）——
       nav.appendChild(el('div', {
         class: 'nav-section',
         onclick: () => this.openEditor('mod')
       }, el('div', { class: 'nav-item' + (sel.kind === 'mod' ? ' active' : '') }, '🧱 模组设置')));
+      nav.appendChild(el('div', {
+        class: 'nav-section',
+        onclick: () => this.openEditor('library')
+      }, el('div', { class: 'nav-item' + (sel.kind === 'library' ? ' active' : '') }, '🖼️ 素材库')));
 
       for (const [kind, meta] of Object.entries(KIND_META)) {
         const list = p[kind];
@@ -122,9 +126,7 @@
       const title = document.getElementById('editor-title');
       UI.AnimPlayer.stopAll();
 
-      if (kind === 'welcome' || (!id && kind !== 'mod')) {
-        if (kind !== 'welcome' && !id) { // 点了 section 但没选元素 → 打开欢迎页
-        }
+      if (kind === 'welcome' || (!id && kind !== 'mod' && kind !== 'library')) {
         if (kind === 'welcome' || !id) {
           welcome.hidden = false;
           container.hidden = true;
@@ -142,6 +144,11 @@
       if (kind === 'mod') {
         title.textContent = '模组设置';
         TW_EDIT_MOD.render(container);
+        return;
+      }
+      if (kind === 'library') {
+        title.textContent = '素材库';
+        TW_EDIT_LIBRARY.render(container);
         return;
       }
 

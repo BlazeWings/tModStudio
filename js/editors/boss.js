@@ -145,10 +145,10 @@
         field('命中箱宽（px）', numberInput(b, 'width', { min: 8, max: 512 })),
         field('命中箱高（px）', numberInput(b, 'height', { min: 8, max: 512 }))
       ),
-      Assets.imageUpload(b, 'sprite', { framesObj: b, framesKey: 'frames' }),
+      Assets.imageUpload(b, 'sprite', { framesObj: b, framesKey: 'frames', libCategory: 'boss' }),
       el('hr', { class: 'divider' }),
       el('label', { class: 'f-label', html: 'Boss 头像（<b>底部血条和地图图标必需</b>，推荐 32×32~96×96；不上传会自动用 Boss 外观第一帧生成）' }),
-      Assets.imageUpload(b, 'headIcon', { recommended: [64, 64], showInGame: false })
+      Assets.imageUpload(b, 'headIcon', { recommended: [64, 64], libCategory: 'bosshead', showInGame: false })
     );
   }
 
@@ -190,7 +190,7 @@
         return f;
       })()
     ));
-    p.appendChild(Assets.imageUpload(si, 'sprite', { recommended: [32, 32], showInGame: false }));
+    p.appendChild(Assets.imageUpload(si, 'sprite', { recommended: [32, 32], libCategory: 'item', showInGame: false }));
     p.appendChild(el('div', { style: 'margin-top:10px' },
       el('label', { class: 'f-label' }, '召唤物合成配方（可空=仅掉落获得）'),
       (() => {

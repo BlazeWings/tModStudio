@@ -38,6 +38,7 @@
           return Assets.imageUpload(m, size === 80 ? 'icon80' : 'icon30', {
             fixedSize: [size, size],
             recommended: null,
+            libCategory: 'modicon',
             hint: `将强制缩放为 ${size}×${size} PNG`,
             showInGame: false
           });

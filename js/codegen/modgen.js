@@ -6,7 +6,7 @@
 //   - Boss 掉落：ModifyNPCLoot + ItemDropRule.BossBag（ModNPC.BossBag 属性已移除）
 //   - 伤害类型：Item.DamageType = DamageClass.X
 (function () {
-  const TOOL_VERSION = 'v1.4';
+  const TOOL_VERSION = 'v1.5';
   const MOD_144_NOTE = `// 本文件由「泰拉工坊」${TOOL_VERSION} 生成于 ${new Date().toISOString().slice(0, 16).replace('T', ' ')} —— 目标 tModLoader 1.4.4 稳定版`;
 
   // ---------------- 小工具 ----------------

@@ -182,7 +182,7 @@
     return el('div', { class: 'panel' },
       el('h2', {}, '📦 武器图片'),
       el('div', { class: 'section-desc', html: '推荐 <b>≤50×50</b> 透明 PNG（泰拉瑞亚物品多为 16~40px）。剑类横长条（如 40×40，剑尖朝右上）。' }),
-      Assets.imageUpload(w, 'sprite', { recommended: [50, 50], inGameNote: '左侧为玩家参考剪影，右侧为你的武器在游戏中的大致比例' }),
+      Assets.imageUpload(w, 'sprite', { recommended: [50, 50], libCategory: 'weapon', inGameNote: '左侧为玩家参考剪影，右侧为你的武器在游戏中的大致比例' }),
       el('div', { class: 'form-grid', style: 'margin-top:12px' },
         field('命中箱宽（挥舞范围核心）', numberInput(w, 'width', { min: 4, max: 128 })),
         field('命中箱高', numberInput(w, 'height', { min: 4, max: 128 }))

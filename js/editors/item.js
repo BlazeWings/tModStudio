@@ -47,7 +47,7 @@
       el('hr', { class: 'divider' }),
       el('h2', {}, '📦 图片'),
       el('div', { class: 'section-desc', html: '推荐 <b>16×16 ~ 32×32</b> 像素透明 PNG（泰拉瑞亚为像素风，尺寸不限但过大显得突兀）。命中箱宽高建议与图片接近。' }),
-      Assets.imageUpload(item, 'sprite', { recommended: [64, 64] }),
+      Assets.imageUpload(item, 'sprite', { recommended: [64, 64], libCategory: 'item' }),
       el('div', { class: 'form-grid', style: 'margin-top:12px' },
         field('命中箱宽度（px）', numberInput(item, 'width', { min: 4, max: 256 })),
         field('命中箱高度（px）', numberInput(item, 'height', { min: 4, max: 256 }))

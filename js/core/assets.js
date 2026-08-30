@@ -223,8 +223,21 @@
       fileInput = el('input', { type: 'file', accept: 'image/png,image/*', hidden: true, onchange() { if (this.files[0]) handleFile(this.files[0]); this.value = ''; } });
 
       const metaBox = el('div', { class: 'asset-meta' });
+      const libBtn = el('button', {
+        class: 'btn btn-sm', style: 'margin-top:6px',
+        onclick() {
+          TW_LIB_PICKER.openPicker({
+            defaultCategory: opts.libCategory || 'all',
+            onPick(a) {
+              obj[key] = { src: a.src, w: a.w, h: a.h };
+              afterChange();
+              UI.toast(`已从素材库选用「${a.name}」`, 'ok');
+            }
+          });
+        }
+      }, '📦 从素材库选择');
       const area = el('div', { class: 'asset-box' },
-        el('div', {}, dz, el('div', {}, fileInput)),
+        el('div', {}, dz, el('div', {}, fileInput, libBtn)),
         metaBox);
 
       if (cur) {
@@ -269,9 +282,13 @@
         previewCol.appendChild(prevs);
         area.appendChild(previewCol);
 
-        const clearBtn = el('button', { class: 'btn btn-sm btn-danger', style: 'margin-top:8px', onclick() {
+        const clearBtn = el('button', { class: 'btn btn-sm btn-danger', style: 'margin:8px 4px 0 0', onclick() {
           obj[key] = null; afterChange();
         } }, '移除图片');
+        metaBox.appendChild(clearBtn);
+        if (opts.movable && !opts.framesObj) {
+          metaBox.appendChild(el('button', { class: 'btn btn-sm', style: 'margin-top:8px', onclick() { openPositionEditor(obj, key, afterChange); } }, '🎯 位置调整'));
+        }
         metaBox.appendChild(clearBtn);
       } else {
         metaBox.innerHTML = (opts.hint || '') + `<br><b>未设置：</b>导出时会自动生成占位图`;
