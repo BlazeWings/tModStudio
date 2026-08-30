@@ -147,7 +147,7 @@
       ),
       Assets.imageUpload(b, 'sprite', { framesObj: b, framesKey: 'frames' }),
       el('hr', { class: 'divider' }),
-      el('label', { class: 'f-label' }, 'Boss 头像（小地图/血条旁图标，推荐 32×32~56×56，可选）'),
+      el('label', { class: 'f-label', html: 'Boss 头像（<b>底部血条和地图图标必需</b>，推荐 32×32~96×96；不上传会自动用 Boss 外观第一帧生成）' }),
       Assets.imageUpload(b, 'headIcon', { recommended: [64, 64], showInGame: false })
     );
   }

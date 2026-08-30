@@ -6,7 +6,7 @@
 //   - Boss 掉落：ModifyNPCLoot + ItemDropRule.BossBag（ModNPC.BossBag 属性已移除）
 //   - 伤害类型：Item.DamageType = DamageClass.X
 (function () {
-  const TOOL_VERSION = 'v1.3';
+  const TOOL_VERSION = 'v1.4';
   const MOD_144_NOTE = `// 本文件由「泰拉工坊」${TOOL_VERSION} 生成于 ${new Date().toISOString().slice(0, 16).replace('T', ' ')} —— 目标 tModLoader 1.4.4 稳定版`;
 
   // ---------------- 小工具 ----------------
@@ -384,7 +384,7 @@ ${load}
     L.push('');
     L.push(`namespace ${ns}`);
     L.push('{');
-    if (b.headIcon) L.push('\t[AutoloadBossHead]');
+    L.push('\t[AutoloadBossHead]\t// 注册Boss头像槽位：底部血条与地图图标都依赖它');
     L.push(`\tpublic class ${b.className} : ModNPC`);
     L.push('\t{');
     L.push(`\t\tprivate const float BaseSpeed = ${(b.speed || 8)}f;`);
@@ -960,6 +960,7 @@ ${[
       files.push({ path: `Content/NPCs/${b.className}.cs`, text: genBoss(m, b) });
       bins.push({ path: `Content/NPCs/${b.className}.png`, asset: b.sprite, ph: [b.className, Math.max(16, b.width | 0), Math.max(16, b.height | 0) * Math.max(1, b.frames | 0)] });
       if (b.headIcon) bins.push({ path: `Content/NPCs/${b.className}_Head_Boss.png`, asset: b.headIcon });
+      else bins.push({ path: `Content/NPCs/${b.className}_Head_Boss.png`, asset: null, headFallback: { className: b.className, frames: Math.max(1, b.frames | 0), sprite: b.sprite } });
       if (b.spawnItem.sprite) bins.push({ path: `Content/Items/${b.className}Summon.png`, asset: b.spawnItem.sprite });
       else bins.push({ path: `Content/Items/${b.className}Summon.png`, asset: null, ph: [b.className + 'Summon', 20, 28] });
       files.push({ path: `Content/Items/${b.className}Summon.cs`, text: genBossSummon(m, b) });

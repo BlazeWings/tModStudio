@@ -90,6 +90,30 @@
     return { src: c.toDataURL('image/png'), w, h };
   }
 
+  // 生成 Boss 头像（血条/地图图标用，96×96 画布）：
+  // 有精灵 → 取第一帧等比缩放居中；无精灵 → 彩色块+首字母占位
+  async function makeBossHead(asset, frames, className) {
+    const SIZE = 96;
+    const c = document.createElement('canvas');
+    c.width = SIZE; c.height = SIZE;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    if (asset && asset.src) {
+      try {
+        const img = await loadImage(asset.src);
+        const fh = Math.max(1, Math.floor(asset.h / Math.max(1, frames || 1)));
+        const fw = asset.w;
+        // 第一帧等比缩放到画布内（留 4px 边距，放大不超过 3 倍以保持像素观感）
+        const scale = Math.min((SIZE - 8) / fw, (SIZE - 8) / fh, 3);
+        const dw = Math.max(1, Math.round(fw * scale));
+        const dh = Math.max(1, Math.round(fh * scale));
+        ctx.drawImage(img, 0, 0, fw, fh, Math.round((SIZE - dw) / 2), Math.round((SIZE - dh) / 2), dw, dh);
+        return { src: c.toDataURL('image/png'), w: SIZE, h: SIZE };
+      } catch (e) { /* fall through to placeholder */ }
+    }
+    return makePlaceholder((className || 'Boss') + 'Head', SIZE, SIZE);
+  }
+
   // dataURL → Uint8Array（导出 ZIP 用）
   function dataURLToU8(url) {
     const b64 = url.split(',')[1];
@@ -312,7 +336,7 @@
 
   window.Assets = {
     readImage, resizeImage, sheetCheck, autoTrimSheet, makePlaceholder,
-    dataURLToU8, extOf, staticPreview, animPreview, imageUpload, audioUpload,
+    dataURLToU8, extOf, staticPreview, animPreview, imageUpload, audioUpload, makeBossHead,
     readAudio, loadImage
   };
 })();

@@ -25,6 +25,11 @@
           usedPlaceholders.push(b.path);
         } catch (e) { console.error('占位图生成失败', e); }
       }
+      if (b.headFallback) {
+        try {
+          b.asset = await Assets.makeBossHead(b.headFallback.sprite, b.headFallback.frames, b.headFallback.className);
+        } catch (e) { console.error('Boss头像生成失败', e); }
+      }
     }
     return { m, files, bins, usedPlaceholders, warnings };
   }
