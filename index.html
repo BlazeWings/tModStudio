@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>泰拉工坊 — tModLoader 模组制作引擎</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <!-- ============ 左侧边栏 ============ -->
+  <aside id="sidebar">
+    <div class="logo-area">
+      <div class="logo-icon">⛏️</div>
+      <div>
+        <div class="logo-title">泰拉工坊</div>
+        <div class="logo-sub">tModLoader 1.4.4 · 工具 v1.3</div>
+      </div>
+    </div>
+
+    <nav id="nav"></nav>
+
+    <div class="sidebar-footer">
+      <button id="btn-export" class="btn btn-export" title="将当前项目打包为可编译的模组源码 ZIP">📦 导出模组 (ZIP)</button>
+      <div class="project-menu">
+        <button id="btn-new" class="btn btn-ghost btn-sm">新建项目</button>
+        <button id="btn-open-json" class="btn btn-ghost btn-sm">打开 JSON</button>
+        <button id="btn-save-json" class="btn btn-ghost btn-sm">保存 JSON</button>
+        <input type="file" id="file-open-json" accept=".json,application/json" hidden>
+      </div>
+      <div id="save-status" class="save-status">已就绪</div>
+    </div>
+  </aside>
+
+  <!-- ============ 主编辑区 ============ -->
+  <main id="main">
+    <header id="main-header">
+      <h1 id="editor-title">欢迎使用泰拉工坊</h1>
+      <div class="header-right">
+        <span class="tag tag-tml">目标：tModLoader v2026.06（1.4.4 稳定版）</span>
+      </div>
+    </header>
+    <section id="editor-body">
+      <div id="welcome-screen"></div>
+      <div id="editor-container" hidden></div>
+    </section>
+  </main>
+</div>
+
+<!-- 弹窗 / 提示挂载点 -->
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+<input type="file" id="file-import-helper" hidden>
+
+<script src="js/vendor/jszip.min.js"></script>
+<script src="js/data/vanilla.js"></script>
+<script src="js/core/idb.js"></script>
+<script src="js/core/state.js"></script>
+<script src="js/core/ui.js"></script>
+<script src="js/core/assets.js"></script>
+<script src="js/codegen/modgen.js"></script>
+<script src="js/codegen/export.js"></script>
+<script src="js/editors/mod.js"></script>
+<script src="js/editors/item.js"></script>
+<script src="js/editors/recipe.js"></script>
+<script src="js/editors/weapon.js"></script>
+<script src="js/editors/accessory.js"></script>
+<script src="js/editors/npc.js"></script>
+<script src="js/editors/pathcanvas.js"></script>
+<script src="js/editors/boss.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
