@@ -89,6 +89,7 @@
     g.appendChild(cell(p.weapons.length, '武器'));
     g.appendChild(cell(p.items.length, '物品'));
     g.appendChild(cell(p.accessories.length, '饰品'));
+    g.appendChild(cell(p.armors.length, '护甲'));
     g.appendChild(cell(p.npcs.length, '敌怪'));
     g.appendChild(cell(p.bosses.length, 'Boss'));
     return g;

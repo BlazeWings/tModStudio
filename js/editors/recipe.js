@@ -13,6 +13,7 @@
     for (const w of p.weapons) out.push({ v: w.id, label: `[武器] ${w.nameZh || w.className} (${w.className})` });
     for (const i of p.items) out.push({ v: i.id, label: `[物品] ${i.nameZh || i.className} (${i.className})` });
     for (const i of p.accessories) out.push({ v: i.id, label: `[饰品] ${i.nameZh || i.className} (${i.className})` });
+    for (const i of (p.armors || [])) out.push({ v: i.id, label: `[护甲] ${i.nameZh || i.className} (${i.className})` });
     for (const b of p.bosses) {
       if (b.className && b.spawnItem) out.push({ v: b.id + ':summon', label: `[Boss召唤物] ${b.spawnItem.nameZh || b.className + 'Summon'} (${b.className}Summon)` });
       if (b.expertBag) out.push({ v: b.id + ':bag', label: `[Boss宝藏袋] ${b.className}Bag` });

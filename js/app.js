@@ -4,6 +4,7 @@
     weapons: { label: '⚔️ 武器', editor: 'TW_EDIT_WEAPON', single: '新武器' },
     items: { label: '⚗️ 物品', editor: 'TW_EDIT_ITEM', single: '新物品' },
     accessories: { label: '💍 饰品', editor: 'TW_EDIT_ACCESSORY', single: '新饰品' },
+    armors: { label: '🛡️ 护甲', editor: 'TW_EDIT_ARMOR', single: '新护甲' },
     npcs: { label: '👹 敌怪', editor: 'TW_EDIT_NPC', single: '新敌怪' },
     bosses: { label: '👑 Boss', editor: 'TW_EDIT_BOSS', single: '新 Boss' }
   };
@@ -86,7 +87,13 @@
           class: 'nav-add', onclick: () => this.createElement(kind)
         }, `＋ ${meta.single}`));
         sec.appendChild(items);
+        sec.dataset.kind = kind;
         nav.appendChild(sec);
+      }
+      // 内容多时侧栏会滚动：把当前编辑的区滚入视野，避免「＋ 新增」按钮被推出屏幕外
+      if (sel.kind) {
+        const active = nav.querySelector(`.nav-section[data-kind="${sel.kind}"]`);
+        if (active) active.scrollIntoView({ block: 'nearest' });
       }
     },
 
@@ -175,7 +182,8 @@
           card('👑', '添加 Boss', '画图规划移动路径、二阶段、专属音乐、召唤物与宝藏袋。', create('bosses')),
           card('👹', '添加敌怪', '成熟 AI 预设、掉落表、生成条件、图鉴条目、击杀旗帜。', create('npcs')),
           card('⚗️', '添加物品', '材料与消耗品，支持 Buff 附着与多条合成配方。', create('items')),
-          card('💍', '制作饰品', '装备到饰品栏的属性加成：防御/生命/职业伤害/移速/异常免疫等 16 类。', create('accessories'))
+          card('💍', '制作饰品', '装备到饰品栏的属性加成：防御/生命/职业伤害/移速/异常免疫等 16 类。', create('accessories')),
+          card('🛡️', '制作护甲', '头盔/胸甲/护腿 + 套装系统：穿戴加成、集齐套装触发专属加成。', create('armors'))
         ),
         el('div', { class: 'flow-note' },
           el('b', {}, '四步上手：'), '① 左侧「模组设置」起名 → ② 添加内容（武器/Boss/敌怪/物品）→ ③ 点左下角',
@@ -184,7 +192,7 @@
           el('code', { class: 'kbd' }, '创意工坊 → 开发模组 → 构建+重载'), '。', el('br'),
           el('b', {}, '生成的模组基于：'), 'tModLoader 1.4.4 稳定版（v2026.06+，对应泰拉瑞亚 1.4.4.9）。', el('br'),
           el('b', {}, '当前项目：'),
-          ` ${p.weapons.length} 武器 · ${p.items.length} 物品 · ${p.accessories.length} 饰品 · ${p.npcs.length} 敌怪 · ${p.bosses.length} Boss`))
+          ` ${p.weapons.length} 武器 · ${p.items.length} 物品 · ${p.accessories.length} 饰品 · ${p.armors.length} 护甲 · ${p.npcs.length} 敌怪 · ${p.bosses.length} Boss`))
       );
     }
   };

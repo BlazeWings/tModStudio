@@ -6,7 +6,7 @@
 //   npcs    敌怪列表        → Content/NPCs/*.cs (ModNPC)
 //   bosses  Boss 列表       → Content/NPCs/*.cs + 召唤物/宝藏袋(ModItem)
 (function () {
-  const KINDS = ['weapons', 'items', 'accessories', 'npcs', 'bosses'];
+  const KINDS = ['weapons', 'items', 'accessories', 'armors', 'npcs', 'bosses'];
 
   function defaultMod() {
     return {
@@ -75,6 +75,22 @@
       sprite: null,
       tooltipZh: '',
       bonuses: [],           // 属性加成列表 [{kind, cls?, buffId?, value?}]
+      recipes: []
+    });
+    if (kind === 'armors') return Object.assign(base, {
+      armorSlot: 'head',     // head|body|legs
+      defense: 3,
+      rarity: '1',
+      valueGp: 0, valueSp: 75, valueCp: 0, valuePt: 0,
+      width: 18, height: 18,
+      sprite: null,
+      equipTex: null,        // {src,w,h} 装备外观贴图（_Head/_Body/_Legs），缺省用 sprite
+      tooltipZh: '',
+      bonuses: [],           // 穿戴时加成（UpdateEquip）
+      setName: '',           // 套装名（同名的部件组成套装）
+      setBonusEnabled: false,
+      setBonusText: '',
+      setBonuses: [],        // 套装加成（UpdateArmorSet）
       recipes: []
     });
     if (kind === 'npcs') return Object.assign(base, {
@@ -146,6 +162,7 @@
       weapons: [],
       items: [],
       accessories: [],
+      armors: [],
       npcs: [],
       bosses: []
     };

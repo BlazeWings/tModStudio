@@ -139,7 +139,7 @@
     return el('div', { class: 'panel' },
       el('h2', {}, '📦 Boss 外观'),
       el('div', { class: 'section-desc', html:
-        '竖条精灵表（帧从上到下）。大型 Boss 建议 <b>120×90 单帧</b>左右（如总高 90×4帧=360）。生成 Boss 头像图标可另传一张小图。' }),
+        '多帧动画：帧自上而下排成竖条（如单帧 120×90 ×4帧 → 总高 360）。单帧图片也可以：帧数填 1 或上传后点「🖼️ 按单帧使用」。另可传一张 Boss 头像小图（不传自动生成）。' }),
       el('div', { class: 'form-grid', style: 'margin-bottom:12px' },
         field('动画帧数', numberInput(b, 'frames', { min: 1, max: 60 })),
         field('命中箱宽（px）', numberInput(b, 'width', { min: 8, max: 512 })),

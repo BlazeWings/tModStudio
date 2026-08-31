@@ -397,3 +397,8 @@ select option { background: var(--bg-3); }
 .imp-panel input[type=range] { accent-color: var(--accent); height: 22px; }
 .imp-preview { display: flex; gap: 12px; align-items: center; }
 @media (max-width: 900px) { .importer-layout { grid-template-columns: 1fr; } }
+
+/* ============ 位置调整编辑器 ============ */
+.pos-canvas { display: block; cursor: grab; touch-action: none; }
+.pos-canvas:active { cursor: grabbing; }
+.pos-pad { display: grid; grid-template-columns: 30px 30px 30px; gap: 4px; justify-items: center; }

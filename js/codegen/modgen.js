@@ -6,7 +6,7 @@
 //   - Boss 掉落：ModifyNPCLoot + ItemDropRule.BossBag（ModNPC.BossBag 属性已移除）
 //   - 伤害类型：Item.DamageType = DamageClass.X
 (function () {
-  const TOOL_VERSION = 'v1.5';
+  const TOOL_VERSION = 'v2.0';
   const MOD_144_NOTE = `// 本文件由「泰拉工坊」${TOOL_VERSION} 生成于 ${new Date().toISOString().slice(0, 16).replace('T', ' ')} —— 目标 tModLoader 1.4.4 稳定版`;
 
   // ---------------- 小工具 ----------------
@@ -45,7 +45,7 @@
     const p = TW_STATE.project;
     if (idStr.endsWith(':summon')) { const b = p.bosses.find(b => b.id === idStr.slice(0, -7)); return b ? b.className + 'Summon' : null; }
     if (idStr.endsWith(':bag')) { const b = p.bosses.find(b => b.id === idStr.slice(0, -4)); return b && b.expertBag ? b.className + 'Bag' : null; }
-    const el = [...p.weapons, ...p.items, ...p.accessories].find(e => e.id === idStr);
+    const el = [...p.weapons, ...p.items, ...p.accessories, ...p.armors].find(e => e.id === idStr);
     return el ? el.className : null;
   }
   function vanillaItemValid(name) { return VANILLA.items.some(i => i.n === name); }
@@ -359,6 +359,87 @@ ${load}
     if (!points.length) return 'System.Array.Empty<Vector2>()';
     const lines = points.map(p => `\t\t\t\tnew Vector2(${p.x}f, ${p.y}f)`).join(',\n');
     return `new Vector2[]\n\t\t\t{\n${lines}\n\t\t\t}`;
+  }
+
+  // ---------------- 护甲 ----------------
+  // [AutoloadEquip(EquipType.Head/Body/Legs)] + UpdateEquip + 可选套装（IsArmorSet/UpdateArmorSet）
+  function genArmor(m, a, p) {
+    const equipType = { head: 'Head', body: 'Body', legs: 'Legs' }[a.armorSlot] || 'Head';
+    const L = [];
+    L.push(MOD_144_NOTE);
+    L.push('using Terraria;');
+    L.push('using Terraria.ID;');
+    L.push('using Terraria.ModLoader;');
+    L.push('');
+    L.push(`namespace ${m.internalName}.Content.Items`);
+    L.push('{');
+    L.push(`\t[AutoloadEquip(EquipType.${equipType})]`);
+    L.push(`\tpublic class ${a.className} : ModItem`);
+    L.push('\t{');
+    L.push('\t\tpublic override void SetStaticDefaults()');
+    L.push('\t\t{');
+    L.push('\t\t\tItem.ResearchUnlockCount = 1;');
+    L.push('\t\t}');
+    L.push('');
+    L.push('\t\tpublic override void SetDefaults()');
+    L.push('\t\t{');
+    L.push(`\t\t\tItem.width = ${a.width | 0};`);
+    L.push(`\t\t\tItem.height = ${a.height | 0};`);
+    L.push(`\t\t\tItem.defense = ${a.defense | 0};	// 该槽位的基础防御`);
+    L.push('\t\t\tItem.maxStack = 1;');
+    L.push(`\t\t\tItem.rare = ${rarityExpr(a.rarity)};`);
+    L.push(`\t\t\tItem.value = ${moneyExpr(a.valuePt, a.valueGp, a.valueSp, a.valueCp)};`);
+    L.push('\t\t}');
+    if ((a.bonuses || []).length) {
+      L.push('');
+      L.push('\t\tpublic override void UpdateEquip(Player player)');
+      L.push('\t\t{');
+      for (const b of a.bonuses) {
+        const line = bonusCodeLine(b);
+        if (line) L.push(`\t\t\t${line}`);
+      }
+      L.push('\t\t}');
+    }
+    // 套装：收集同 setName 的部件（声明件生成 IsArmorSet/UpdateArmorSet）
+    if (a.setBonusEnabled && (a.setName || '').trim()) {
+      const pieces = p.armors.filter(x => (x.setName || '').trim() === a.setName.trim());
+      const conds = [];
+      for (const pc of pieces) {
+        const t = `ModContent.ItemType<${pc.className}>()`;
+        if (pc.armorSlot === 'head') conds.push(`head.type == ${t}`);
+        else if (pc.armorSlot === 'body') conds.push(`body.type == ${t}`);
+        else if (pc.armorSlot === 'legs') conds.push(`legs.type == ${t}`);
+      }
+      if (conds.length) {
+        L.push('');
+        L.push(`\t\t// 套装「${a.setName}」：${pieces.map(x => x.className).join(' + ')}`);
+        L.push('\t\tpublic override bool IsArmorSet(Item head, Item body, Item legs)');
+        L.push('\t\t{');
+        L.push(`\t\t\treturn ${conds.join('\n\t\t\t\t&& ')};`);
+        L.push('\t\t}');
+        L.push('');
+        L.push('\t\tpublic override void UpdateArmorSet(Player player)');
+        L.push('\t\t{');
+        L.push(`\t\t\tplayer.setBonus = "${(a.setBonusText || '').replace(/"/g, "'")}";`);
+        for (const b of (a.setBonuses || [])) {
+          const line = bonusCodeLine(b);
+          if (line) L.push(`\t\t\t${line}`);
+        }
+        L.push('\t\t}');
+      } else {
+        warn(`套装「${a.setName}」没有可用的部件条件，已跳过套装生成`);
+      }
+    }
+    if ((a.recipes || []).length) {
+      L.push('');
+      L.push('\t\tpublic override void AddRecipes()');
+      L.push('\t\t{');
+      for (const rcp of a.recipes) L.push(...recipeLines(rcp, 3), '');
+      L.push('\t\t}');
+    }
+    L.push('\t}');
+    L.push('}');
+    return L.join('\n') + '\n';
   }
 
   function genBoss(m, b) {
@@ -864,6 +945,10 @@ ${load}
       bestiary.push(bestiaryEntry(b.className,
         b.bestiaryZh || (lang === 'zh' ? '一头传说的巨兽，等待勇者挑战。' : 'A legendary beast awaiting challengers.')));
     }
+    for (const ar of p.armors) {
+      items.push(itemEntry(ar.className,
+        lang === 'zh' ? displayNameOf(ar) : displayNameOfEn(ar), ar.tooltipZh));
+    }
     for (const n of p.npcs) {
       const zhName = n.nameZh || splitCamel(n.className);
       const enName = displayNameOfEn(n);
@@ -913,6 +998,7 @@ ${[
       p.weapons.length && `· 武器 ×${p.weapons.length}`,
       p.items.length && `· 物品 ×${p.items.length}`,
       p.accessories.length && `· 饰品 ×${p.accessories.length}`,
+      p.armors.length && `· 护甲 ×${p.armors.length}`,
       p.npcs.length && `· 敌怪 ×${p.npcs.length}`,
       p.bosses.length && `· Boss ×${p.bosses.length}（含召唤物${p.bosses.some(b => b.expertBag) ? '与宝藏袋' : ''}）`
     ].filter(Boolean).join('\n') || '· （空模组）'}
@@ -948,6 +1034,12 @@ ${[
       files.push({ path: `Content/Items/${acc.className}.cs`, text: genAccessory(m, acc) });
       bins.push({ path: `Content/Items/${acc.className}.png`, asset: acc.sprite, ph: [acc.className, Math.max(16, acc.width | 0), Math.max(16, acc.height | 0)] });
     }
+    for (const ar of p.armors) {
+      files.push({ path: `Content/Items/${ar.className}.cs`, text: genArmor(m, ar, p) });
+      bins.push({ path: `Content/Items/${ar.className}.png`, asset: ar.sprite, ph: [ar.className, Math.max(16, ar.width | 0), Math.max(16, ar.height | 0)] });
+      const eqSuffix = { head: '_Head', body: '_Body', legs: '_Legs' }[ar.armorSlot] || '_Head';
+      bins.push({ path: `Content/Items/${ar.className}${eqSuffix}.png`, asset: ar.equipTex || ar.sprite, ph: [ar.className + eqSuffix, 20, 20] });
+    }
     for (const n of p.npcs) {
       files.push({ path: `Content/NPCs/${n.className}.cs`, text: genEnemy(m, n) });
       bins.push({ path: `Content/NPCs/${n.className}.png`, asset: n.sprite, ph: [n.className, Math.max(16, n.width | 0), Math.max(16, n.height | 0) * Math.max(1, n.frames | 0)] });
@@ -981,5 +1073,5 @@ ${[
     return { files, bins, warnings: WARN.slice() };
   }
 
-  window.TW_MODGEN = { buildAll };
+  window.TW_MODGEN = { buildAll, bonusCodeLine };
 })();

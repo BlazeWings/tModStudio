@@ -66,17 +66,17 @@
   }
 
   // ---------- 属性加成 ----------
-  function bonusesPanel(acc) {
+  function bonusesPanel(obj, descText) {
     const p = el('div', { class: 'panel' },
       el('h2', {}, '💪 属性加成'),
-      el('div', { class: 'section-desc' }, '饰品在饰品栏/背包中时持续生效（生成 UpdateAccessory 方法）。加成同时会提示你写进工具提示里。'));
+      el('div', { class: 'section-desc' }, descText || '饰品在饰品栏/背包中时持续生效（生成 UpdateAccessory 方法）。加成同时会提示你写进工具提示里。'));
 
     const list = el('div', { class: 'rowlist' });
 
     function renderList() {
       list.innerHTML = '';
-      if (!acc.bonuses.length) list.appendChild(el('span', { class: 'hint' }, '暂无加成（纯装饰饰品也可以）'));
-      acc.bonuses.forEach((b, i) => {
+      if (!obj.bonuses.length) list.appendChild(el('span', { class: 'hint' }, '暂无加成（纯装饰也可以）'));
+      obj.bonuses.forEach((b, i) => {
         const d = defOf(b.kind);
         const row = el('div', { class: 'rowlist-row' });
         row.appendChild(el('span', { class: 'tag', style: 'color:var(--text)' }, bonusText(b)));
@@ -98,7 +98,7 @@
           row.appendChild(num);
           row.appendChild(el('span', { class: 'hint' }, d.unit));
         }
-        row.appendChild(el('button', { class: 'icon-btn', onclick() { acc.bonuses.splice(i, 1); renderList(); TW_STATE.markDirty(); } }, '🗑️'));
+        row.appendChild(el('button', { class: 'icon-btn', onclick() { obj.bonuses.splice(i, 1); renderList(); TW_STATE.markDirty(); } }, '🗑️'));
         list.appendChild(row);
       });
     }
@@ -117,7 +117,7 @@
         if (d.clsSel) b.cls = 'Melee';
         if (d.buffSel) b.buffId = '';
         if (!d.flag && !d.buffSel) b.value = d.def;
-        acc.bonuses.push(b);
+        obj.bonuses.push(b);
         renderList();
         TW_STATE.markDirty();
       }
@@ -134,7 +134,7 @@
     return el('div', { class: 'panel' },
       el('h2', {}, '📦 饰品图片'),
       el('div', { class: 'section-desc', html: '推荐 <b>24×24 ~ 32×32</b> 透明 PNG（参考：盾牌/护符/戒指类小物件）。' }),
-      Assets.imageUpload(acc, 'sprite', { recommended: [40, 40], libCategory: 'accessory' }),
+      Assets.imageUpload(acc, 'sprite', { recommended: [40, 40], libCategory: 'accessory', movable: true }),
       el('div', { class: 'form-grid', style: 'margin-top:12px' },
         field('命中箱宽', numberInput(acc, 'width', { min: 4, max: 128 })),
         field('命中箱高', numberInput(acc, 'height', { min: 4, max: 128 }))
@@ -155,4 +155,5 @@
   }
 
   window.TW_EDIT_ACCESSORY = { render };
+  window.TW_BONUS = { defs: BONUS_DEFS, panel: bonusesPanel };
 })();

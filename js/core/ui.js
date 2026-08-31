@@ -232,6 +232,7 @@
     stopAll() { this._all.forEach(f => { try { f(); } catch {} }); this._all = []; }
   };
 
+  window.AnimPlayer = AnimPlayer;
   window.UI = {
     el, field, textInput, numberInput, selectInput, checkboxInput, textareaInput,
     valueQuartet, raritySelect, tabs, searchSelect, readSearchSelect,
