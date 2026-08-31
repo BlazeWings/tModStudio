@@ -134,7 +134,11 @@
     return el('div', { class: 'panel' },
       el('h2', {}, '📦 饰品图片'),
       el('div', { class: 'section-desc', html: '推荐 <b>24×24 ~ 32×32</b> 透明 PNG（参考：盾牌/护符/戒指类小物件）。' }),
-      Assets.imageUpload(acc, 'sprite', { recommended: [40, 40], libCategory: 'accessory', movable: true }),
+      Assets.imageUpload(acc, 'sprite', {
+        recommended: [40, 40], libCategory: 'accessory',
+        offsetObj: acc, offsetKey: 'spriteOffset', expandObj: acc, expandKey: 'spriteExpand',
+        posTitle: '🎯 饰品贴图位置'
+      }),
       el('div', { class: 'form-grid', style: 'margin-top:12px' },
         field('命中箱宽', numberInput(acc, 'width', { min: 4, max: 128 })),
         field('命中箱高', numberInput(acc, 'height', { min: 4, max: 128 }))

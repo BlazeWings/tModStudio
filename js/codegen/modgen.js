@@ -6,7 +6,7 @@
 //   - Boss 掉落：ModifyNPCLoot + ItemDropRule.BossBag（ModNPC.BossBag 属性已移除）
 //   - 伤害类型：Item.DamageType = DamageClass.X
 (function () {
-  const TOOL_VERSION = 'v2.0';
+  const TOOL_VERSION = 'v2.2';
   const MOD_144_NOTE = `// 本文件由「泰拉工坊」${TOOL_VERSION} 生成于 ${new Date().toISOString().slice(0, 16).replace('T', ' ')} —— 目标 tModLoader 1.4.4 稳定版`;
 
   // ---------------- 小工具 ----------------
@@ -1022,27 +1022,41 @@ ${[
     const ds = genDownedSystem(p.bosses);
     if (ds) files.push({ path: 'Systems/DownedBossSystem.cs', text: ds });
 
+    // 贴图位置偏移（spriteOffset）是非破坏的：这里只把它挂在 bins 上，
+    // 由 export.js 在打包前统一渲染成最终 PNG（详见 Assets.renderOffset / renderSheetOffset）。
+    const off = e => (e.spriteOffset && (e.spriteOffset.x || e.spriteOffset.y)) ? e.spriteOffset : null;
+
     for (const w of p.weapons) {
       files.push({ path: `Content/Items/${w.className}.cs`, text: genWeapon(m, w) });
-      bins.push({ path: `Content/Items/${w.className}.png`, asset: w.sprite, ph: [w.className, Math.max(16, w.width | 0), Math.max(16, w.height | 0)] });
+      bins.push({ path: `Content/Items/${w.className}.png`, asset: w.sprite, offset: off(w), expand: !!w.spriteExpand, ph: [w.className, Math.max(16, w.width | 0), Math.max(16, w.height | 0)] });
     }
     for (const it of p.items) {
       files.push({ path: `Content/Items/${it.className}.cs`, text: genItem(m, it) });
-      bins.push({ path: `Content/Items/${it.className}.png`, asset: it.sprite, ph: [it.className, Math.max(16, it.width | 0), Math.max(16, it.height | 0)] });
+      bins.push({ path: `Content/Items/${it.className}.png`, asset: it.sprite, offset: off(it), expand: !!it.spriteExpand, ph: [it.className, Math.max(16, it.width | 0), Math.max(16, it.height | 0)] });
     }
     for (const acc of p.accessories) {
       files.push({ path: `Content/Items/${acc.className}.cs`, text: genAccessory(m, acc) });
-      bins.push({ path: `Content/Items/${acc.className}.png`, asset: acc.sprite, ph: [acc.className, Math.max(16, acc.width | 0), Math.max(16, acc.height | 0)] });
+      bins.push({ path: `Content/Items/${acc.className}.png`, asset: acc.sprite, offset: off(acc), expand: !!acc.spriteExpand, ph: [acc.className, Math.max(16, acc.width | 0), Math.max(16, acc.height | 0)] });
     }
     for (const ar of p.armors) {
       files.push({ path: `Content/Items/${ar.className}.cs`, text: genArmor(m, ar, p) });
-      bins.push({ path: `Content/Items/${ar.className}.png`, asset: ar.sprite, ph: [ar.className, Math.max(16, ar.width | 0), Math.max(16, ar.height | 0)] });
-      const eqSuffix = { head: '_Head', body: '_Body', legs: '_Legs' }[ar.armorSlot] || '_Head';
-      bins.push({ path: `Content/Items/${ar.className}${eqSuffix}.png`, asset: ar.equipTex || ar.sprite, ph: [ar.className + eqSuffix, 20, 20] });
+      bins.push({ path: `Content/Items/${ar.className}.png`, asset: ar.sprite, offset: off(ar), expand: !!ar.spriteExpand, ph: [ar.className, Math.max(16, ar.width | 0), Math.max(16, ar.height | 0)] });
+      // 装备外观贴图必须是 tModLoader 规定的整表（头/腿 40×1120，身 360×224），
+      // 直接丢一张任意尺寸的图进去游戏里会画成乱码，所以这里永远走 makeEquipSheet 生成。
+      const slot = ar.armorSlot || 'head';
+      const eqSuffix = { head: '_Head', body: '_Body', legs: '_Legs' }[slot] || '_Head';
+      const equipArt = ar.equipArt || ar.equipTex || ar.sprite || null;
+      if (!ar.equipArt && !ar.equipTex)
+        warn(`护甲「${displayNameOf(ar)}」没有上传装备外观贴图，已用物品图标顶替（游戏里能穿，但样子就是那个小图标）`);
+      bins.push({
+        path: `Content/Items/${ar.className}${eqSuffix}.png`,
+        asset: null,
+        equip: { slot, art: equipArt, offset: ar.equipOffset || null, className: ar.className + eqSuffix }
+      });
     }
     for (const n of p.npcs) {
       files.push({ path: `Content/NPCs/${n.className}.cs`, text: genEnemy(m, n) });
-      bins.push({ path: `Content/NPCs/${n.className}.png`, asset: n.sprite, ph: [n.className, Math.max(16, n.width | 0), Math.max(16, n.height | 0) * Math.max(1, n.frames | 0)] });
+      bins.push({ path: `Content/NPCs/${n.className}.png`, asset: n.sprite, sheetOffset: off(n), frames: Math.max(1, n.frames | 0), ph: [n.className, Math.max(16, n.width | 0), Math.max(16, n.height | 0) * Math.max(1, n.frames | 0)] });
       if (n.banner) {
         files.push({ path: `Content/Items/${n.className}Banner.cs`, text: genEnemyBanner(m, n) });
         bins.push({ path: `Content/Items/${n.className}Banner.png`, asset: n.bannerSprite || n.sprite, ph: [n.className + 'Banner', 16, 48] });
@@ -1050,7 +1064,7 @@ ${[
     }
     for (const b of p.bosses) {
       files.push({ path: `Content/NPCs/${b.className}.cs`, text: genBoss(m, b) });
-      bins.push({ path: `Content/NPCs/${b.className}.png`, asset: b.sprite, ph: [b.className, Math.max(16, b.width | 0), Math.max(16, b.height | 0) * Math.max(1, b.frames | 0)] });
+      bins.push({ path: `Content/NPCs/${b.className}.png`, asset: b.sprite, sheetOffset: off(b), frames: Math.max(1, b.frames | 0), ph: [b.className, Math.max(16, b.width | 0), Math.max(16, b.height | 0) * Math.max(1, b.frames | 0)] });
       if (b.headIcon) bins.push({ path: `Content/NPCs/${b.className}_Head_Boss.png`, asset: b.headIcon });
       else bins.push({ path: `Content/NPCs/${b.className}_Head_Boss.png`, asset: null, headFallback: { className: b.className, frames: Math.max(1, b.frames | 0), sprite: b.sprite } });
       if (b.spawnItem.sprite) bins.push({ path: `Content/Items/${b.className}Summon.png`, asset: b.spawnItem.sprite });

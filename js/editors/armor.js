@@ -3,8 +3,10 @@
   const { el, field, numberInput, textInput, selectInput } = UI;
 
   const SLOT_LABELS = { head: '头盔', body: '胸甲', legs: '护腿' };
+  let curContainer = null;   // 切换装备槽位时要整页重绘，记住当前容器
 
   function render(container, a) {
+    curContainer = container;
     container.innerHTML = '';
     UI.AnimPlayer.stopAll();
 
@@ -43,7 +45,12 @@
           { v: 'head', label: '头盔（Head）' },
           { v: 'body', label: '胸甲（Body）' },
           { v: 'legs', label: '护腿（Legs）' }
-        ], () => { TW_STATE.markDirty(); render(container, a); })),
+        ], () => {
+          // 换槽位后部位不同，装备贴图的落位要重算
+          a.equipOffset = null;
+          TW_STATE.markDirty();
+          render(curContainer, a);
+        })),
         field('防御力', numberInput(a, 'defense', { min: 0, max: 100 })),
         field('稀有度', UI.raritySelect(a, 'rarity')),
         (() => { const f = field('卖出价值', UI.valueQuartet(a)); return f; })()
@@ -103,15 +110,47 @@
   }
 
   function imagePanel(a) {
-    const suffix = { head: '_Head', body: '_Body', legs: '_Legs' }[a.armorSlot];
+    const S = window.SPRITE_SPEC;
+    const slot = a.armorSlot || 'head';
+    const suffix = { head: '_Head', body: '_Body', legs: '_Legs' }[slot];
+    const spec = S.sheetSpec(slot);
+    // 迁移过来或刚导入还没调过位置的美术：按官方部位自动对齐一次
+    if (a.equipArt && !a.equipOffset) {
+      a.equipOffset = S.isSheet(a.equipArt, slot)
+        ? { x: 0, y: 0 }
+        : S.defaultOffset(slot, a.equipArt.w, a.equipArt.h);
+    }
+    const sheetNote = slot === 'body'
+      ? '1.4 起 Body / Arms / FemaleBody 已合并成这一张（官方 Armor Texture Migration Guide）。工具把你的美术盖进前 20 个身体帧，'
+        + '吃东西/打高尔夫等「延伸手臂帧」留空——游戏会照常画出玩家自己的手臂，不会报错。'
+      : '工具会把你画的这一件复制进 20 个玩家动画帧，并复刻官方走路时 2px 的身体起伏。';
+
     return el('div', { class: 'panel' },
-      el('h2', {}, '📦 图片'),
-      el('div', { class: 'section-desc' },
-        '物品图标（背包里显示）与装备外观贴图（穿在玩家身上的样子）。装备贴图不上传时自动用物品图标代替。身体外观建议画上手臂，腿部画到脚。'),
-      Assets.imageUpload(a, 'sprite', { recommended: [32, 32], libCategory: 'item', movable: true }),
-      el('div', { style: 'margin-top:10px' },
-        field(`装备外观贴图（${suffix}.png，穿在身上的样子）`,
-          Assets.imageUpload(a, 'equipTex', { recommended: [40, 60], libCategory: 'item', showInGame: false }))),
+      el('h2', {}, '📦 物品图标（背包里显示）'),
+      el('div', { class: 'section-desc', html: '推荐 <b>20×20 ~ 32×32</b> 透明 PNG。这只是背包图标，跟穿在身上的样子无关。' }),
+      Assets.imageUpload(a, 'sprite', {
+        recommended: [32, 32], libCategory: 'item',
+        offsetObj: a, offsetKey: 'spriteOffset', expandObj: a, expandKey: 'spriteExpand',
+        posTitle: '🎯 物品图标位置'
+      }),
+
+      el('hr', { class: 'divider' }),
+      el('h2', {}, `🧍 装备外观（穿在身上的样子 · ${SLOT_LABELS[slot]}）`),
+      el('div', {
+        class: 'section-desc', html:
+          `导出为 <b>${a.className || '类名'}${suffix}.png</b>，tModLoader 规定尺寸 <b>${spec.w}×${spec.h}</b>：${spec.label}。<br>`
+          + `<b>你只需要画一件</b>（比如一顶 22×20 的头盔），${sheetNote}<br>`
+          + `点「🎯 位置调整」可以直接看着玩家把它拖到合适位置，还能播放走路动画确认不飘。`
+          + `如果你本来就有整张合规贴图（${spec.w}×${spec.h}），直接上传，工具会原样使用。`
+      }),
+      Assets.imageUpload(a, 'equipArt', {
+        libCategory: 'item', showInGame: false,
+        posMode: 'equip', slot,
+        offsetObj: a, offsetKey: 'equipOffset',
+        posTitle: `🎯 ${SLOT_LABELS[slot]}外观位置（穿在玩家身上）`,
+        hint: `不上传的话，导出时会拿物品图标缩放着当外观用（能穿但不好看）。`
+      }),
+
       el('hr', { class: 'divider' }),
       el('div', { class: 'form-grid' },
         field('命中箱宽', numberInput(a, 'width', { min: 4, max: 128 })),

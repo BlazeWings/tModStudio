@@ -139,13 +139,18 @@
     return el('div', { class: 'panel' },
       el('h2', {}, '📦 Boss 外观'),
       el('div', { class: 'section-desc', html:
-        '多帧动画：帧自上而下排成竖条（如单帧 120×90 ×4帧 → 总高 360）。单帧图片也可以：帧数填 1 或上传后点「🖼️ 按单帧使用」。另可传一张 Boss 头像小图（不传自动生成）。' }),
+        '多帧动画：帧自上而下排成竖条（如单帧 120×90 ×4帧 → 总高 360）。单帧图片也可以：帧数填 1 或上传后点「🖼️ 按单帧使用」。另可传一张 Boss 头像小图（不传自动生成）。<br>'
+        + '绘制规则与敌怪相同：<b>贴图帧水平居中于命中箱、帧底对齐命中箱底再下沉 4px</b>，用「🎯 位置调整」可实时看到 Boss 站在地面上的样子。' }),
       el('div', { class: 'form-grid', style: 'margin-bottom:12px' },
         field('动画帧数', numberInput(b, 'frames', { min: 1, max: 60 })),
         field('命中箱宽（px）', numberInput(b, 'width', { min: 8, max: 512 })),
         field('命中箱高（px）', numberInput(b, 'height', { min: 8, max: 512 }))
       ),
-      Assets.imageUpload(b, 'sprite', { framesObj: b, framesKey: 'frames', libCategory: 'boss' }),
+      Assets.imageUpload(b, 'sprite', {
+        framesObj: b, framesKey: 'frames', libCategory: 'boss',
+        offsetObj: b, offsetKey: 'spriteOffset', hitObj: b,
+        posTitle: '🎯 Boss 贴图对齐（地面 / 命中箱）'
+      }),
       el('hr', { class: 'divider' }),
       el('label', { class: 'f-label', html: 'Boss 头像（<b>底部血条和地图图标必需</b>，推荐 32×32~96×96；不上传会自动用 Boss 外观第一帧生成）' }),
       Assets.imageUpload(b, 'headIcon', { recommended: [64, 64], libCategory: 'bosshead', showInGame: false })

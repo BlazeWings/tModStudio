@@ -188,11 +188,17 @@
       el('h2', {}, '📦 外观图片（竖条精灵表）'),
       el('div', { class: 'section-desc' },
         '多帧动画：帧自上而下排成一列（如 24×40 ×3帧 → 图片 24×120），单帧高度必须能被帧数整除。', el('br'), '单帧图片也可以：直接把帧数填 1，或上传后点「🖼️ 按单帧使用」。',
-        el('br'), '命中箱应只覆盖单帧大小（不是整张图）。'),
+        el('br'), '命中箱应只覆盖单帧大小（不是整张图）。',
+        el('br'), '游戏绘制规则：贴图帧', el('b', {}, '水平居中于命中箱、帧底对齐命中箱底再下沉 4px'),
+        '——帧比命中箱高的部分全部露在上方。觉得怪物浮空或陷进地面，用下面的「🎯 位置调整」把贴图在帧内挪一下即可。'),
       el('div', { class: 'form-grid', style: 'margin-bottom:12px' },
         field('动画帧数（修改后重进此页刷新预览）', numberInput(n, 'frames', { min: 1, max: 60, step: 1 }))
       ),
-      Assets.imageUpload(n, 'sprite', { framesObj: n, framesKey: 'frames', libCategory: 'npc' }),
+      Assets.imageUpload(n, 'sprite', {
+        framesObj: n, framesKey: 'frames', libCategory: 'npc',
+        offsetObj: n, offsetKey: 'spriteOffset', hitObj: n,
+        posTitle: '🎯 敌怪贴图对齐（地面 / 命中箱）'
+      }),
       el('div', { class: 'form-grid', style: 'margin-top:12px' },
         field('命中箱宽（=单帧宽）', numberInput(n, 'width', { min: 4, max: 256 })),
         field('命中箱高（=单帧高）', numberInput(n, 'height', { min: 4, max: 256 }))

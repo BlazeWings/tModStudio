@@ -114,6 +114,86 @@
     return makePlaceholder((className || 'Boss') + 'Head', SIZE, SIZE);
   }
 
+  // ---------- 偏移渲染：把"位置调整"的偏移量应用成最终贴图 ----------
+  // 偏移是非破坏性的：原图始终保留在项目里，只有导出/预览时才落到像素上，
+  // 所以可以反复调整而不损失画质（v2.1 及以前是直接把像素烤进原图，调一次少一块）。
+  //   expand=false（默认）：输出尺寸不变，移出画布的部分被裁掉（锚点位置不变，所见即所得）
+  //   expand=true：画布自动加大到能装下整幅美术，绝不裁切（锚点随画布左上角一起移动）
+  async function renderOffset(asset, off, opts = {}) {
+    const dx = Math.round((off && off.x) || 0), dy = Math.round((off && off.y) || 0);
+    if (!asset || !asset.src) return asset;
+    if (!dx && !dy) return asset;
+    const img = await loadImage(asset.src);
+    let outW = asset.w, outH = asset.h, ax = dx, ay = dy;
+    if (opts.expand) {
+      const padL = Math.max(0, -dx), padT = Math.max(0, -dy);
+      outW = asset.w + padL + Math.max(0, dx);
+      outH = asset.h + padT + Math.max(0, dy);
+      ax = dx + padL; ay = dy + padT;
+    }
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, outW); c.height = Math.max(1, outH);
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, ax, ay);
+    return { src: c.toDataURL('image/png'), w: c.width, h: c.height };
+  }
+
+  // 竖条精灵表：对每一帧施加同样的帧内偏移（帧数与单帧尺寸保持不变）
+  async function renderSheetOffset(asset, frames, off) {
+    const dx = Math.round((off && off.x) || 0), dy = Math.round((off && off.y) || 0);
+    if (!asset || !asset.src || (!dx && !dy)) return asset;
+    frames = Math.max(1, frames | 0);
+    const fh = Math.floor(asset.h / frames);
+    if (fh < 1) return asset;
+    const img = await loadImage(asset.src);
+    const c = document.createElement('canvas');
+    c.width = asset.w; c.height = asset.h;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    for (let i = 0; i < frames; i++) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, i * fh, asset.w, fh);      // 裁到本帧格内，避免串帧
+      ctx.clip();
+      ctx.drawImage(img, 0, i * fh, asset.w, fh, dx, i * fh + dy, asset.w, fh);
+      ctx.restore();
+    }
+    return { src: c.toDataURL('image/png'), w: asset.w, h: asset.h };
+  }
+
+  // ---------- 装备外观贴图：生成 tModLoader 规定格式的整表 ----------
+  // head/legs → 40×1120（竖排 20 帧）；body → 360×224（9×4 格）
+  // 单件美术会按帧盖进前 20 个标准帧，并复刻官方走路时 2px 的身体起伏。
+  async function makeEquipSheet(art, slot, off) {
+    const S = window.SPRITE_SPEC;
+    const spec = S.sheetSpec(slot);
+    const c = document.createElement('canvas');
+    c.width = spec.w; c.height = spec.h;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    if (!art || !art.src) return { src: c.toDataURL('image/png'), w: spec.w, h: spec.h };
+
+    const img = await loadImage(art.src);
+    // 已经是合规整表 → 原样输出（只按需整体平移）
+    if (S.isSheet(art, slot)) {
+      const dx = Math.round((off && off.x) || 0), dy = Math.round((off && off.y) || 0);
+      ctx.drawImage(img, dx, dy);
+      return { src: c.toDataURL('image/png'), w: spec.w, h: spec.h };
+    }
+    const o = off && (off.x !== undefined) ? off : S.defaultOffset(slot, art.w, art.h);
+    for (let i = 0; i < spec.stdFrames; i++) {
+      const fo = S.frameOrigin(slot, i);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(fo.x, fo.y, S.FRAME_W, S.FRAME_H);
+      ctx.clip();
+      ctx.drawImage(img, fo.x + Math.round(o.x), fo.y + Math.round(o.y) + S.BOB[i]);
+      ctx.restore();
+    }
+    return { src: c.toDataURL('image/png'), w: spec.w, h: spec.h };
+  }
+
   // dataURL → Uint8Array（导出 ZIP 用）
   function dataURLToU8(url) {
     const b64 = url.split(',')[1];
@@ -176,8 +256,113 @@
     return outer;
   }
 
+  // ---------- 游戏内对齐预览：地面 + 命中箱 + 贴图帧（敌怪/Boss）----------
+  // 规则来自 Terraria Main.DrawNPCDirect：帧水平居中于命中箱，帧底 = 命中箱底 + 4px
+  function alignPreview(asset, frames, hit, off) {
+    const S = window.SPRITE_SPEC;
+    const c = document.createElement('canvas');
+    c.className = 'anim-frame-preview';
+    if (!asset || !asset.src || !S) { c.width = 60; c.height = 60; return c; }
+    frames = Math.max(1, frames | 0);
+    const fw = asset.w, fh = Math.max(1, Math.floor(asset.h / frames));
+    const hw = Math.max(1, hit.width | 0), hh = Math.max(1, hit.height | 0);
+    const geo = S.npcGeometry(fw, fh, hw, hh);
+    const minX = Math.min(0, geo.dx), maxX = Math.max(hw, geo.dx + fw);
+    const minY = Math.min(0, geo.dy), maxY = Math.max(hh + S.NPC_FOOT_SINK, geo.dy + fh);
+    const vw = maxX - minX + 8, vh = maxY - minY + 8;
+    const sc = Math.max(1, Math.min(4, Math.floor(Math.min(190 / vw, 150 / vh)) || 1));
+    c.width = vw * sc; c.height = vh * sc;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const ox = (-minX + 4) * sc, oy = (-minY + 4) * sc;
+    const dx = (off && off.x) || 0, dy = (off && off.y) || 0;
+    let raf = null, stopped = false, idx = 0, lastT = 0;
+    loadImage(asset.src).then(img => {
+      function draw() {
+        ctx.fillStyle = '#14141f';
+        ctx.fillRect(0, 0, c.width, c.height);
+        const groundY = oy + hh * sc;
+        ctx.fillStyle = '#2c4a2a';
+        ctx.fillRect(0, groundY, c.width, c.height - groundY);
+        // 贴图帧
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ox + geo.dx * sc, oy + geo.dy * sc, fw * sc, fh * sc);
+        ctx.clip();
+        ctx.drawImage(img, 0, idx * fh, fw, fh,
+          ox + (geo.dx + dx) * sc, oy + (geo.dy + dy) * sc, fw * sc, fh * sc);
+        ctx.restore();
+        // 命中箱
+        ctx.strokeStyle = 'rgba(126,240,120,.9)';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(ox + .5, oy + .5, hw * sc - 1, hh * sc - 1);
+        ctx.setLineDash([]);
+      }
+      function loop(t) {
+        if (stopped) return;
+        if (!lastT || t - lastT > 160) { lastT = t; idx = (idx + 1) % frames; draw(); }
+        raf = requestAnimationFrame(loop);
+      }
+      draw();
+      raf = requestAnimationFrame(loop);
+    }).catch(() => {});
+    AnimPlayer.add(() => { stopped = true; if (raf) cancelAnimationFrame(raf); });
+    c.title = geo.overTop > 0
+      ? `贴图比命中箱高 ${geo.overTop}px，这部分露在命中箱上方`
+      : (geo.tooShort ? '贴图比命中箱矮，脚下会悬空' : '贴图与命中箱高度贴合');
+    return c;
+  }
+
+  // ---------- 装备外观预览：直接穿在玩家身上（含走路起伏）----------
+  function equipPreview(art, slot, off) {
+    const S = window.SPRITE_SPEC;
+    const c = document.createElement('canvas');
+    c.className = 'anim-frame-preview';
+    if (!art || !art.src || !S) { c.width = 60; c.height = 60; return c; }
+    const sc = 3;
+    c.width = S.FRAME_W * sc; c.height = S.FRAME_H * sc;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const dx = (off && off.x) || 0, dy = (off && off.y) || 0;
+    const isSheet = S.isSheet(art, slot);
+    let raf = null, stopped = false, fi = 0, lastT = 0;
+    loadImage(art.src).then(img => {
+      function draw() {
+        const bob = S.BOB[fi] || 0;
+        ctx.fillStyle = '#14141f';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.save();
+        ctx.translate(0, bob * sc);
+        S.drawPlayerRef(ctx, 0, 0, sc, {});
+        ctx.restore();
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, c.width, c.height);
+        ctx.clip();
+        if (isSheet) {
+          const fo = S.frameOrigin(slot, fi);
+          ctx.drawImage(img, fo.x, fo.y, S.FRAME_W, S.FRAME_H, 0, 0, c.width, c.height);
+        } else {
+          ctx.drawImage(img, dx * sc, (dy + bob) * sc, art.w * sc, art.h * sc);
+        }
+        ctx.restore();
+      }
+      function loop(t) {
+        if (stopped) return;
+        if (!lastT || t - lastT > 150) { lastT = t; fi = 6 + ((fi - 5) % 14); if (fi < 6 || fi > 19) fi = 6; draw(); }
+        raf = requestAnimationFrame(loop);
+      }
+      draw();
+      raf = requestAnimationFrame(loop);
+    }).catch(() => {});
+    AnimPlayer.add(() => { stopped = true; if (raf) cancelAnimationFrame(raf); });
+    c.title = '走路动画预览（含官方 2px 身体起伏）';
+    return c;
+  }
+
   // 精灵表逐帧动画播放器；返回节点并自动注册停止
-  function animPreview(asset, frames, fps = 6, scale = 2) {
+  function animPreview(asset, frames, fps = 6, scale = 2, off = null) {
     const c = document.createElement('canvas');
     if (!asset || !frames || frames < 1) {
       c.width = 48; c.height = 48;
@@ -197,7 +382,8 @@
           lastT = t;
           idx = (idx + 1) % frames;
           ctx.clearRect(0, 0, c.width, c.height);
-          ctx.drawImage(img, 0, idx * fh, asset.w, fh, 0, 0, c.width, c.height);
+          const dx = ((off && off.x) || 0) * scale, dy = ((off && off.y) || 0) * scale;
+          ctx.drawImage(img, 0, idx * fh, asset.w, fh, dx, dy, c.width, c.height);
         }
         raf = requestAnimationFrame(loop);
       }
@@ -279,14 +465,27 @@
           } catch (err) { UI.toast(err.message || String(err), 'err'); }
         }));
 
-        // 静态预览 + 动画预览
+        // 预览区：原图 / 逐帧动画 / 游戏内对齐（全部按当前偏移量渲染）
+        const off = opts.offsetObj ? (opts.offsetObj[opts.offsetKey] || { x: 0, y: 0 }) : { x: 0, y: 0 };
+        const hasOff = !!(off.x || off.y);
         const prevs = el('div', { style: 'display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:10px' });
-        prevs.appendChild(staticPreview(obj[key]));
+        prevs.appendChild(el('div', {},
+          el('div', { class: 'hint' }, hasOff ? '原图：' : '预览：'),
+          staticPreview(obj[key])));
         if (opts.framesObj && opts.framesKey) {
           const stripWrap = el('div', {});
-          stripWrap.appendChild(el('div', { class: 'hint', style: '' }, '逐帧动画预览：'));
-          stripWrap.appendChild(animPreview(obj[key], opts.framesObj[opts.framesKey], 6, 2));
+          stripWrap.appendChild(el('div', { class: 'hint' }, '逐帧动画（已含位置偏移）：'));
+          stripWrap.appendChild(animPreview(obj[key], opts.framesObj[opts.framesKey], 6, 2, off));
           prevs.appendChild(stripWrap);
+          if (opts.hitObj) {
+            prevs.appendChild(el('div', {},
+              el('div', { class: 'hint' }, '游戏内对齐（地面/命中箱）：'),
+              alignPreview(obj[key], opts.framesObj[opts.framesKey], opts.hitObj, off)));
+          }
+        } else if (opts.posMode === 'equip') {
+          prevs.appendChild(el('div', {},
+            el('div', { class: 'hint' }, '穿在玩家身上：'),
+            equipPreview(obj[key], opts.slot, off)));
         } else if (opts.showInGame !== false) {
           prevs.appendChild(scaleContextPreview(obj[key], opts.inGameNote || '', opts.anchor));
         }
@@ -294,18 +493,52 @@
         previewCol.appendChild(prevs);
         area.appendChild(previewCol);
 
-        const clearBtn = el('button', { class: 'btn btn-sm btn-danger', style: 'margin:8px 4px 0 0', onclick() {
-          obj[key] = null; afterChange();
-        } }, '移除图片');
-        metaBox.appendChild(clearBtn);
-        if (opts.movable && !opts.framesObj) {
-          metaBox.appendChild(el('button', { class: 'btn btn-sm', style: 'margin-top:8px', onclick() { openPositionEditor(obj, key, afterChange, opts); } }, '🎯 位置调整'));
+        const btnRow = el('div', { style: 'margin-top:8px;display:flex;gap:6px;flex-wrap:wrap' });
+        if (opts.offsetObj) {
+          btnRow.appendChild(el('button', {
+            class: 'btn btn-sm btn-primary', onclick() { openPos(); }
+          }, hasOff ? `🎯 位置调整（当前 ${off.x},${off.y}）` : '🎯 位置调整 / 对齐预览'));
+          if (hasOff) btnRow.appendChild(el('button', {
+            class: 'btn btn-sm', onclick() {
+              opts.offsetObj[opts.offsetKey] = { x: 0, y: 0 };
+              afterChange();
+              UI.toast('位置偏移已归零', 'ok');
+            }
+          }, '↺ 归零'));
         }
-        metaBox.appendChild(clearBtn);
+        btnRow.appendChild(el('button', {
+          class: 'btn btn-sm btn-danger', onclick() { obj[key] = null; afterChange(); }
+        }, '移除图片'));
+        metaBox.appendChild(btnRow);
       } else {
         metaBox.innerHTML = (opts.hint || '') + `<br><b>未设置：</b>导出时会自动生成占位图`;
       }
       container.appendChild(area);
+    }
+
+    // 打开位置工作台（三种模式共用；偏移非破坏地写回 offsetObj[offsetKey]）
+    function openPos() {
+      const mode = opts.posMode || (opts.framesObj ? 'sheet' : 'item');
+      const cur = opts.offsetObj[opts.offsetKey] || { x: 0, y: 0 };
+      PosEdit.open({
+        title: opts.posTitle || '🎯 位置调整',
+        asset: obj[key],
+        offset: cur,
+        mode,
+        anchor: opts.anchor,
+        slot: opts.slot,
+        expand: !!(opts.expandObj && opts.expandObj[opts.expandKey]),
+        frames: opts.framesObj ? Math.max(1, opts.framesObj[opts.framesKey] | 0) : 1,
+        hitW: opts.hitObj ? (opts.hitObj.width | 0) : 0,
+        hitH: opts.hitObj ? (opts.hitObj.height | 0) : 0,
+        hint: opts.posHint,
+        onApply(newOff, extra) {
+          opts.offsetObj[opts.offsetKey] = newOff;
+          if (opts.expandObj && extra) opts.expandObj[opts.expandKey] = !!extra.expand;
+          afterChange();
+          UI.toast(`位置已应用（偏移 ${newOff.x}, ${newOff.y}）✔`, 'ok');
+        }
+      });
     }
 
     async function handleFile(f) {
@@ -313,6 +546,13 @@
         let asset = await readImage(f);
         if (opts.fixedSize) asset = await resizeImage(asset.src, opts.fixedSize[0], opts.fixedSize[1]);
         obj[key] = asset;
+        // 装备贴图：首次导入自动落到对应部位，省得用户手动对齐
+        if (opts.posMode === 'equip' && opts.offsetObj && window.SPRITE_SPEC) {
+          const S = window.SPRITE_SPEC;
+          opts.offsetObj[opts.offsetKey] = S.isSheet(asset, opts.slot)
+            ? { x: 0, y: 0 }
+            : S.defaultOffset(opts.slot, asset.w, asset.h);
+        }
         afterChange();
         UI.toast('图片已导入 ✔', 'ok');
       } catch (err) {
@@ -325,211 +565,10 @@
     return container;
   }
 
-  // ---------- 位置编辑器：在贴图画布内拖拽移动精灵 ----------
-  // 锚点语义（来自泰拉瑞亚原版绘制逻辑 PlayerDrawLayers.DrawPlayer_27_HeldItem）：
-  //   swing 类武器：贴图「左下角(0, height)」= 握把/旋转轴，对齐玩家手部（itemLocation ≈ 玩家中心）
-  //   物品/饰品：贴图「中心」对齐绘制点
-  // opts.anchor: 'swing'(武器) | 'center'(默认)
-  function openPositionEditor(obj, key, afterChange, opts = {}) {
-    const cur = obj[key];
-    if (!cur) return;
-    const anchorMode = opts.anchor === 'swing' ? 'swing' : 'center';
-    let dx = 0, dy = 0; // 相对原始位置的偏移（像素）
-    let img = null;
+  // 旧的「位置编辑器」（把偏移直接烤进原图）已由 js/core/posedit.js 的
+  // 非破坏式贴图工作台取代：偏移只记在项目里，导出时才渲染，可反复调整不掉画质。
 
-    // 视野：swing 锚点在贴图左下角 → 给玩家剪影留出左侧/下方空间
-    const PAD = 14;
-    const EXTRA = 34;
-    let viewW, viewH, texOx, texOy;
-    if (anchorMode === 'swing') {
-      viewW = cur.w + PAD * 2 + EXTRA;
-      viewH = cur.h + PAD * 2 + EXTRA;
-      texOx = PAD + EXTRA;
-      texOy = PAD;
-    } else {
-      viewW = Math.max(cur.w, 56) + PAD * 2;
-      viewH = Math.max(cur.h, 56) + PAD * 2;
-      texOx = Math.floor((viewW - cur.w) / 2);
-      texOy = Math.floor((viewH - cur.h) / 2);
-    }
-    // 锚点（视野坐标）：swing=贴图左下角；center=贴图中心
-    const anchorX = anchorMode === 'swing' ? texOx : texOx + cur.w / 2;
-    const anchorY = anchorMode === 'swing' ? texOy + cur.h : texOy + cur.h / 2;
 
-    const cv = el('canvas', { class: 'pos-canvas' });
-    const ctx = cv.getContext('2d');
-    const offLabel = el('span', { class: 'tag', style: 'color:var(--text);font-family:Consolas,monospace' }, '偏移 0, 0');
-    let scale = 4;
-
-    function loadImageSrc() {
-      return loadImage(cur.src).then(i => {
-        img = i;
-        scale = Math.max(2, Math.min(10, Math.floor(340 / Math.max(viewW, viewH)) || 2));
-        render();
-      });
-    }
-
-    // 玩家剪影（泰拉瑞亚玩家约 20×42 像素；玩家中心≈持握点）
-    function drawPlayer(cx, cy) {
-      const P = (x, y, w, h) => ctx.fillRect(cx + x * scale, cy + y * scale, w * scale, h * scale);
-      ctx.fillStyle = 'rgba(86,200,255,.34)';
-      ctx.strokeStyle = 'rgba(86,200,255,.85)';
-      ctx.lineWidth = 1;
-      P(-4, -21, 8, 8);   // 头
-      P(-5, -13, 10, 14); // 躯干
-      P(-5, 1, 4, 8);     // 左腿
-      P(1, 1, 4, 8);      // 右腿
-      P(2, -11, 3, 8);    // 手臂（持械侧）
-      ctx.strokeRect(cx - 5 * scale + 0.5, cy - 21 * scale + 0.5, 10 * scale, 30 * scale);
-    }
-
-    function render() {
-      if (!img) return;
-      const W = viewW * scale, H = viewH * scale;
-      cv.width = W; cv.height = H;
-      ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = '#14141f';
-      ctx.fillRect(0, 0, W, H);
-      const tx = texOx * scale, ty = texOy * scale, tw = cur.w * scale, th = cur.h * scale;
-
-      // 玩家剪影：中心站在锚点上（手≈锚点）
-      drawPlayer(anchorX * scale, anchorY * scale);
-
-      // 贴图画布区域：棋盘格 + 贴图（裁剪到区域内=游戏内行为）
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(tx, ty, tw, th);
-      ctx.clip();
-      const cell = 8 * scale;
-      for (let yy = 0; yy < th; yy += cell) {
-        for (let xx = 0; xx < tw; xx += cell) {
-          ctx.fillStyle = ((xx / cell + yy / cell) % 2 === 0) ? '#26263e' : '#1e1e32';
-          ctx.fillRect(tx + xx, ty + yy, cell, cell);
-        }
-      }
-      ctx.drawImage(img, tx + dx * scale, ty + dy * scale, tw, th);
-      ctx.strokeStyle = 'rgba(108,108,160,.30)';
-      ctx.lineWidth = 1;
-      for (let gx = 8; gx < cur.w; gx += 8) { ctx.beginPath(); ctx.moveTo(tx + gx * scale, ty); ctx.lineTo(tx + gx * scale, ty + th); ctx.stroke(); }
-      for (let gy = 8; gy < cur.h; gy += 8) { ctx.beginPath(); ctx.moveTo(tx, ty + gy * scale); ctx.lineTo(tx + tw, ty + gy * scale); ctx.stroke(); }
-      ctx.restore();
-
-      // 贴图画布边框（蓝框=贴图边界，出框部分会被裁）
-      ctx.strokeStyle = '#56c8ff';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
-
-      // 锚点标记（黄十字）：swing=贴图左下角握把；center=中心
-      const ax = anchorX * scale, ay = anchorY * scale;
-      ctx.strokeStyle = 'rgba(255,215,94,.95)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(ax - 7, ay); ctx.lineTo(ax + 7, ay);
-      ctx.moveTo(ax, ay - 7); ctx.lineTo(ax, ay + 7);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,215,94,.95)';
-      ctx.font = '10px sans-serif';
-      ctx.fillText(anchorMode === 'swing' ? '握把(左下角)' : '绘制锚点', ax + 8, ay + (anchorMode === 'swing' ? -4 : 12));
-
-      offLabel.textContent = `偏移 ${dx}, ${dy}`;
-      // 迷你实时预览（1x，实际输出）
-      const mini = document.getElementById('pos-mini');
-      if (mini) {
-        const mctx = mini.getContext('2d');
-        mini.width = cur.w; mini.height = cur.h;
-        mctx.imageSmoothingEnabled = false;
-        mctx.clearRect(0, 0, cur.w, cur.h);
-        mctx.drawImage(img, dx, dy);
-      }
-    }
-
-    function clampDx(v) { return Math.max(-cur.w, Math.min(cur.w, v)); }
-    function clampDy(v) { return Math.max(-cur.h, Math.min(cur.h, v)); }
-
-    // 拖拽（坐标含贴图区域在视野中的偏移）
-    let grab = null;
-    cv.addEventListener('pointerdown', e => {
-      const r = cv.getBoundingClientRect();
-      grab = { px: (e.clientX - r.left) / scale - texOx, py: (e.clientY - r.top) / scale - texOy, dx, dy };
-      cv.setPointerCapture(e.pointerId);
-    });
-    cv.addEventListener('pointermove', e => {
-      if (!grab) return;
-      const r = cv.getBoundingClientRect();
-      const nx = (e.clientX - r.left) / scale - texOx, ny = (e.clientY - r.top) / scale - texOy;
-      dx = clampDx(Math.round(grab.dx + nx - grab.px));
-      dy = clampDy(Math.round(grab.dy + ny - grab.py));
-      render();
-    });
-    const drop = () => { grab = null; };
-    cv.addEventListener('pointerup', drop);
-    cv.addEventListener('pointercancel', drop);
-
-    // 方向键微调（编辑器打开期间）
-    function nudge(kx, ky) { dx = clampDx(dx + kx); dy = clampDy(dy + ky); render(); }
-    const keyHandler = e => {
-      if (e.key === 'ArrowLeft') { nudge(-1, 0); e.preventDefault(); }
-      else if (e.key === 'ArrowRight') { nudge(1, 0); e.preventDefault(); }
-      else if (e.key === 'ArrowUp') { nudge(0, -1); e.preventDefault(); }
-      else if (e.key === 'ArrowDown') { nudge(0, 1); e.preventDefault(); }
-    };
-    document.addEventListener('keydown', keyHandler);
-
-    const arrowPad = el('div', { class: 'pos-pad' },
-      el('span', {}),
-      el('button', { class: 'btn btn-sm', onclick() { nudge(0, -1); } }, '↑'),
-      el('span', {}),
-      el('button', { class: 'btn btn-sm', onclick() { nudge(-1, 0); } }, '←'),
-      el('button', { class: 'btn btn-sm', onclick() { nudge(0, 1); } }, '↓'),
-      el('button', { class: 'btn btn-sm', onclick() { nudge(1, 0); } }, '→'),
-      el('span', {}));
-
-    const mini = el('canvas', { id: 'pos-mini', style: 'image-rendering:pixelated;background:repeating-conic-gradient(#26263e 0% 25%, #1e1e32 0% 50%) 0 0/12px 12px;border:1px solid var(--border);border-radius:4px' });
-
-    const anchorDesc = anchorMode === 'swing'
-      ? '武器挥舞围绕贴图的「左下角（握把）」旋转——把黄色十字锚点对准你贴图上的握把位置（剑柄末端）。玩家剪影的手部就在锚点处。'
-      : '物品/饰品以贴图中心对齐绘制——把黄色十字锚点对准贴图内容的中心。';
-    const body = el('div', {},
-      el('div', { class: 'section-desc' },
-        '拖动贴图到合适位置（或方向键微调）。', el('b', {}, '蓝色半透明剪影 = 玩家'), '；',
-        el('b', {}, '黄色十字 = 绘制锚点'), '。', anchorDesc,
-        ' 蓝框棋盘区 = 贴图画布边界，移出边界的部分会被裁掉。'),
-      el('div', { style: 'display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap' },
-        el('div', {},
-          el('div', { style: 'display:inline-block;border:1px solid var(--border);border-radius:6px;padding:6px;background:#10101a' }, cv),
-          el('div', { style: 'margin-top:8px;display:flex;gap:10px;align-items:center' }, offLabel, arrowPad,
-            el('button', { class: 'btn btn-sm', onclick() { dx = 0; dy = 0; render(); } }, '↺ 居中'))),
-        el('div', {},
-          el('label', { class: 'f-label' }, '实际输出（1:1）'),
-          mini,
-          el('div', { class: 'hint', style: 'margin-top:6px' }, `${cur.w}×${cur.h} px`))));
-
-    const dlg = UI.modal('🎯 位置调整', body, [
-      { label: '取消' },
-      {
-        label: '✔ 应用', class: 'btn-primary', onClick() {
-          if (dx === 0 && dy === 0) { UI.toast('没有移动，无需应用'); return; }
-          const c = document.createElement('canvas');
-          c.width = cur.w; c.height = cur.h;
-          const cctx = c.getContext('2d');
-          cctx.imageSmoothingEnabled = false;
-          cctx.drawImage(img, dx, dy);
-          obj[key] = { src: c.toDataURL('image/png'), w: cur.w, h: cur.h };
-          afterChange();
-          UI.toast(`位置已应用（偏移 ${dx},${dy}）✔`, 'ok');
-        }
-      }
-    ]);
-    // 弹窗以任意方式关闭（✕/遮罩/按钮）后移除全局键盘监听
-    const mo = new MutationObserver(() => {
-      if (!document.getElementById('modal-root').contains(dlg.box)) {
-        document.removeEventListener('keydown', keyHandler);
-        mo.disconnect();
-      }
-    });
-    mo.observe(document.getElementById('modal-root'), { childList: true, subtree: false });
-    loadImageSrc();
-  }
   // ---------- 音频 ----------
   async function readAudio(file) {
     const okExt = ['wav', 'ogg', 'mp3'];
@@ -571,6 +610,7 @@
   window.Assets = {
     readImage, resizeImage, sheetCheck, autoTrimSheet, makePlaceholder,
     dataURLToU8, extOf, staticPreview, animPreview, imageUpload, audioUpload, makeBossHead,
-    readAudio, loadImage
+    readAudio, loadImage, renderOffset, renderSheetOffset, makeEquipSheet,
+    alignPreview, equipPreview
   };
 })();

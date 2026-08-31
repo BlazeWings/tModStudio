@@ -31,6 +31,25 @@
         } catch (e) { console.error('Boss头像生成失败', e); }
       }
     }
+
+    // 贴图最终渲染：把编辑器里调好的位置偏移落到像素上，并生成合规的装备贴图。
+    // （偏移一直以数值形式存在项目里，反复调整不会损失画质；只有这一步才改像素）
+    for (const b of bins) {
+      try {
+        if (b.equip) {
+          let art = b.equip.art;
+          if (!art || !art.src) {
+            art = await Assets.makePlaceholder(b.equip.className || 'Equip', 22, 20);
+            usedPlaceholders.push(b.path);
+          }
+          b.asset = await Assets.makeEquipSheet(art, b.equip.slot, b.equip.offset);
+        } else if (b.sheetOffset) {
+          b.asset = await Assets.renderSheetOffset(b.asset, b.frames, b.sheetOffset);
+        } else if (b.offset) {
+          b.asset = await Assets.renderOffset(b.asset, b.offset, { expand: !!b.expand });
+        }
+      } catch (e) { console.error('贴图渲染失败：' + b.path, e); }
+    }
     return { m, files, bins, usedPlaceholders, warnings };
   }
 

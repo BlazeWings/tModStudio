@@ -45,6 +45,8 @@
       valueGp: 0, valueSp: 50, valueCp: 0, valuePt: 0,
       width: 40, height: 40,
       sprite: null,          // {src,w,h}
+      spriteOffset: { x: 0, y: 0 },  // 贴图在画布内的位置（非破坏，导出时才渲染）
+      spriteExpand: false,           // 移出画布时自动加大画布而不是裁掉
       soundMode: 'vanilla',  // vanilla|custom|none
       soundVanilla: 'Item1',
       soundCustom: null,     // {src(dataURL), name, ext}
@@ -62,6 +64,8 @@
       valueGp: 0, valueSp: 10, valueCp: 0, valuePt: 0,
       width: 24, height: 24,
       sprite: null,
+      spriteOffset: { x: 0, y: 0 },
+      spriteExpand: false,
       soundUse: '',          // 使用音效（原版），空=无
       healLife: 0,           // >0 则使用回血
       healMana: 0,
@@ -73,6 +77,8 @@
       valueGp: 0, valueSp: 50, valueCp: 0, valuePt: 0,
       width: 24, height: 24,
       sprite: null,
+      spriteOffset: { x: 0, y: 0 },
+      spriteExpand: false,
       tooltipZh: '',
       bonuses: [],           // 属性加成列表 [{kind, cls?, buffId?, value?}]
       recipes: []
@@ -84,7 +90,14 @@
       valueGp: 0, valueSp: 75, valueCp: 0, valuePt: 0,
       width: 18, height: 18,
       sprite: null,
-      equipTex: null,        // {src,w,h} 装备外观贴图（_Head/_Body/_Legs），缺省用 sprite
+      spriteOffset: { x: 0, y: 0 },
+      spriteExpand: false,
+      // 装备外观：equipArt 是用户画的那一件（任意尺寸），导出时按 tModLoader 规格
+      // 生成整表（头/腿 40×1120 竖排20帧，身 360×224 的 9×4 格）；equipOffset 是它在
+      // 40×56 玩家帧里的落位。equipTex 为 v2.1 旧字段，迁移时并入 equipArt。
+      equipArt: null,
+      equipOffset: null,     // null = 尚未调整，导入时按部位自动对齐
+      equipTex: null,        // [旧] v2.1 及以前直接当整表用的贴图
       tooltipZh: '',
       bonuses: [],           // 穿戴时加成（UpdateEquip）
       setName: '',           // 套装名（同名的部件组成套装）
@@ -104,6 +117,7 @@
       width: 24, height: 40,
       frames: 3,
       sprite: null,
+      spriteOffset: { x: 0, y: 0 },   // 帧内偏移（对齐地面/命中箱用）
       banner: false,
       bannerSprite: null,
       hitSound: 'NPCHit1',
@@ -130,6 +144,7 @@
       pathB: { points: [], mode: 'loop' },
       frames: 4,
       sprite: null,
+      spriteOffset: { x: 0, y: 0 },   // 帧内偏移（对齐地面/命中箱用）
       headIcon: null,        // {src,w,h} _Head_Boss.png（推荐 32x32 上限 64x64?）实际建议 ≤56px
       musicMode: 'vanilla',  // vanilla|custom
       musicVanilla: 'Boss1',
@@ -278,6 +293,15 @@
       if (!b.spawnItem) b.spawnItem = newElement('bosses').spawnItem;
       if (!b.pathA) b.pathA = { points: defaultPath(), mode: 'loop' };
       if (!b.pathB) b.pathB = { points: [], mode: 'loop' };
+    }
+    // v2.2：贴图位置改为非破坏偏移；护甲装备贴图改为「单件美术 + 自动生成合规整表」
+    for (const k of KINDS) for (const e of p[k]) {
+      if (!e.spriteOffset || typeof e.spriteOffset.x !== 'number') e.spriteOffset = { x: 0, y: 0 };
+      if (k !== 'npcs' && k !== 'bosses' && typeof e.spriteExpand !== 'boolean') e.spriteExpand = false;
+    }
+    for (const a of p.armors) {
+      if (!a.equipArt && a.equipTex) { a.equipArt = a.equipTex; a.equipOffset = null; }
+      if (a.equipOffset && typeof a.equipOffset.x !== 'number') a.equipOffset = null;
     }
     // 类名合法性/唯一性迁移（含与模组内部名冲突的旧项目）
     const used = reservedClassNames(p);

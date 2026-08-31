@@ -182,7 +182,12 @@
     return el('div', { class: 'panel' },
       el('h2', {}, '📦 武器图片'),
       el('div', { class: 'section-desc', html: '推荐 <b>≤50×50</b> 透明 PNG（泰拉瑞亚物品多为 16~40px）。剑类横长条（如 40×40，剑尖朝右上）。上传后用「🎯 位置调整」把握把（剑柄末端）对准左下角锚点——游戏围绕它挥舞，否则武器会飘在半空。' }),
-      Assets.imageUpload(w, 'sprite', { recommended: [50, 50], libCategory: 'weapon', movable: true, anchor: 'swing', inGameNote: '左侧为玩家参考剪影，右侧为你的武器在游戏中的大致比例' }),
+      Assets.imageUpload(w, 'sprite', {
+        recommended: [50, 50], libCategory: 'weapon', anchor: 'swing',
+        offsetObj: w, offsetKey: 'spriteOffset', expandObj: w, expandKey: 'spriteExpand',
+        posTitle: '🎯 武器持握位置',
+        inGameNote: '左侧为玩家参考剪影，右侧为你的武器在游戏中的大致比例'
+      }),
       el('div', { class: 'form-grid', style: 'margin-top:12px' },
         field('命中箱宽（挥舞范围核心）', numberInput(w, 'width', { min: 4, max: 128 })),
         field('命中箱高', numberInput(w, 'height', { min: 4, max: 128 }))

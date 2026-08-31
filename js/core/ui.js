@@ -131,7 +131,21 @@
   // ---------- 搜索选择器 ----------
   // itemsProvider(): [{n,id,zh}] | 字符串数组自动包装
   // onSelect(name)回调写入状态。inputText 展示当前值。
-  function searchSelect(currentName, itemsProvider, onPick, placeholder = '输入以搜索…（支持中文名）') {
+  // 搜索规则：中文名 / 英文内部名（忽略空格与下划线）/ ID 数字，按相关度排序（完全匹配→前缀→包含）
+  const ssNorm = s => String(s || '').toLowerCase().replace(/[\s_\-]/g, '');
+  function ssScore(it, q, qNorm, qNum) {
+    const zh = it.zh || '';
+    const en = ssNorm(it.n);
+    if (qNum !== null && it.id === qNum) return 0;              // ID 精确命中排最前
+    if (zh === q || en === qNorm) return 1;                     // 名称完全相同
+    if (zh.startsWith(q)) return 2;                             // 中文前缀
+    if (en.startsWith(qNorm)) return 3;                         // 英文前缀
+    if (zh.includes(q)) return 4;                               // 中文包含
+    if (en.includes(qNorm)) return 5;                           // 英文包含
+    if (qNum !== null && String(it.id).includes(String(qNum))) return 6;
+    return -1;                                                  // 不匹配
+  }
+  function searchSelect(currentName, itemsProvider, onPick, placeholder = '输入以搜索…（中文名 / 英文名 / ID）') {
     const input = el('input', { type: 'text', autocomplete: 'off', placeholder });
     const dd = el('div', { class: 'searchsel-dropdown' });
     const wrap = el('div', { class: 'searchsel' }, el('div', { class: 'searchsel-input-wrap' }, input), dd);
@@ -151,14 +165,24 @@
       return found.zh ? `${found.zh} (${found.n})` : found.n;
     }
 
+    const MAX_SHOW = 150;
     function openDropdown(q) {
       list = allItems();
       const query = q.trim().toLowerCase();
-      let results;
-      if (!query) results = list.slice(0, 150);
-      else results = list.filter(i =>
-        i.n.toLowerCase().includes(query) ||
-        (i.zh && i.zh.includes(query))).slice(0, 150);
+      const qNorm = ssNorm(query);
+      const qNum = /^#?\d+$/.test(query) ? parseInt(query.replace('#', ''), 10) : null;
+      let results, total;
+      if (!query) { results = list.slice(0, MAX_SHOW); total = list.length; }
+      else {
+        const scored = [];
+        for (const it of list) {
+          const s = ssScore(it, query, qNorm, qNum);
+          if (s >= 0) scored.push([s, it]);
+        }
+        scored.sort((a, b) => a[0] - b[0] || (a[1].zh || a[1].n).length - (b[1].zh || b[1].n).length);
+        total = scored.length;
+        results = scored.slice(0, MAX_SHOW).map(x => x[1]);
+      }
       dd.innerHTML = '';
       if (!results.length) {
         dd.appendChild(el('div', { class: 'ss-empty' }, query ? `没有匹配「${q}」的项目` : '数据为空'));
@@ -175,6 +199,8 @@
             it.id !== '' ? el('span', { class: 'ss-id' }, '#' + it.id) : null
           ));
         });
+        if (total > results.length)
+          dd.appendChild(el('div', { class: 'ss-empty' }, `共 ${total} 条匹配，仅显示前 ${results.length} 条——再多打几个字缩小范围`));
       }
       dd.classList.add('open');
     }
